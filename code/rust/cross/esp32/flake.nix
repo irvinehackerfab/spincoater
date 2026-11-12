@@ -28,7 +28,7 @@
           {
             x86_64-linux = "x86_64-linux-gnu";
             aarch64-linux = "aarch64-linux-gnu";
-            aarch64-darwin = suffix;
+            aarch64-darwin = suffix.aarch64-darwin;
           }
           .${system};
         rust-src = pkgs.stdenv.mkDerivation rec {
@@ -69,14 +69,14 @@
         };
         xtensa-esp-elf = pkgs.stdenv.mkDerivation rec {
           pname = "xtensa-esp-elf";
-          version = "16.1.0_20260609";
+          version = "16.2.0_20261109";
           src = pkgs.fetchzip {
             url = "https://github.com/espressif/crosstool-NG/releases/download/esp-${version}/${pname}-${version}-${clean_suffix}.tar.xz";
             hash =
               {
-                x86_64-linux = "sha256-D02nz89injwvi+CD8tE8j/xkp1YrS28XvAmqCd3Dm+A=";
-                aarch64-linux = "sha256-eF7iQr+9s6xOdk6F0vhxCcfF89pX10LamnxYwNCQYUk=";
-                aarch64-darwin = "sha256-vk64HBLJu/bq15x1i/qBuObsmmlTcvlGrJJMcMMvJz0=";
+                x86_64-linux = "sha256-8mhBWr5NU5uUnYCUGArwQzhX8AkGwEmWNMfWR/0be/c=";
+                aarch64-linux = pkgs.lib.fakeHash;
+                aarch64-darwin = pkgs.lib.fakeHash;
               }
               .${system};
           };
@@ -90,19 +90,22 @@
         };
         clang-esp = pkgs.stdenv.mkDerivation rec {
           pname = "clang-esp";
-          version = "21.1.3_20260408";
+          version = "22.1.4_20260825";
           src = pkgs.fetchzip {
             url = "https://github.com/espressif/llvm-project/releases/download/esp-${version}/${pname}-${version}-${clean_suffix}.tar.xz";
             hash =
               {
-                x86_64-linux = "sha256-qtnyxsuZkggcprufxMyk6LzkZPgHTC6xbm8PTql9/WY=";
-                aarch64-linux = "sha256-ol5URro6pLzPr6QyjOwkDFsa52OJeNhowmd3xM7KJBs=";
-                aarch64-darwin = "sha256-sEo0XHtBJUAOTeeHNM7OARR+DMQ7V67vhG7zuP9X730=";
+                x86_64-linux = "sha256-DqgyqTRcKTQk6l9auxlcLg6zKUPYRKZ0ZTlhon/Qyx8=";
+                aarch64-linux = pkgs.lib.fakeHash;
+                aarch64-darwin = pkgs.lib.fakeHash;
               }
               .${system};
           };
           nativeBuildInputs = with pkgs; [ autoPatchelfHook ];
-          buildInputs = with pkgs; [ libgcc.lib ];
+          buildInputs = with pkgs; [
+            libgcc.lib
+            zlib
+          ];
           installPhase = ''
             cp -r $src $out
           '';
