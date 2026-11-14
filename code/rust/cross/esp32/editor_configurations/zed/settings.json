@@ -6,10 +6,15 @@
           "allTargets": false,
           "target": "xtensa-esp32-none-elf",
           "extraEnv": {
-            "RUSTUP_TOOLCHAIN": "esp",
-          },
+            "RUSTUP_TOOLCHAIN": "esp"
+          }
         },
-      },
-    },
-  },
+        "server": {
+          "extraEnv": {
+            "RUSTUP_TOOLCHAIN": "stable"
+          }
+        }
+      }
+    }
+  }
 }
