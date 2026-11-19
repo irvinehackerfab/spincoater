@@ -111,10 +111,15 @@ impl Runner {
             self.pwm_pin.set_timestamp(duty_cycle.min(HALF_POWER_DUTY));
 
             // Logging
-            if previous_log.elapsed() > LOG_PERIOD {
+            let now = Instant::now();
+            #[allow(
+                clippy::arithmetic_side_effects,
+                reason = "Timer is monotonic and this program will not run for 36,558 years so the time will not overflow."
+            )]
+            if now - previous_log > LOG_PERIOD {
                 let state = RunAt::new(current_rpm, time_since_start_secs);
                 self.to_terminal.send(TuiEvent::Runner(state)).await;
-                previous_log = Instant::now();
+                previous_log = now;
             }
 
             // Sleep
