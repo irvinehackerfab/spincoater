@@ -12,6 +12,10 @@ use crate::gpio::display::terminal::TerminalState;
 
 impl TerminalState {
     /// Draws the current information to the terminal.
+    #[allow(
+        clippy::large_stack_frames,
+        reason = "Clippy's estimate is outlandish. Also, we use opt level 's' for debug builds."
+    )]
     pub fn draw(&self, frame: &mut Frame) {
         let area = frame.area();
 
@@ -27,10 +31,10 @@ impl TerminalState {
                 ")".to_span(),
             ]))
             .centered();
-            frame.render_widget(footer, footer_area);
+            frame.render_widget(&footer, footer_area);
         } else {
             let footer = Text::from("Irvine Hacker Fab").centered();
-            frame.render_widget(footer, footer_area);
+            frame.render_widget(&footer, footer_area);
         }
 
         let main_layout = Layout::vertical([Constraint::Ratio(1, 3); 3]);
@@ -65,11 +69,11 @@ impl TerminalState {
 
             let rpm_decrease = Block::bordered();
             let rpm_decrease_text = Paragraph::new("-100").centered().block(rpm_decrease);
-            frame.render_widget(rpm_decrease_text, rpm_decrease_area);
+            frame.render_widget(&rpm_decrease_text, rpm_decrease_area);
 
             let rpm_increase = Block::bordered();
             let rpm_increase_text = Paragraph::new("+100").centered().block(rpm_increase);
-            frame.render_widget(rpm_increase_text, rpm_increase_area);
+            frame.render_widget(&rpm_increase_text, rpm_increase_area);
 
             let time_block_inner = time_block.inner(time_area);
 
@@ -78,15 +82,15 @@ impl TerminalState {
 
             let time_decrease = Block::bordered();
             let time_decrease_text = Paragraph::new("-1").centered().block(time_decrease);
-            frame.render_widget(time_decrease_text, time_decrease_area);
+            frame.render_widget(&time_decrease_text, time_decrease_area);
 
             let time_increase = Block::bordered();
             let time_increase_text = Paragraph::new("+1").centered().block(time_increase);
-            frame.render_widget(time_increase_text, time_increase_area);
+            frame.render_widget(&time_increase_text, time_increase_area);
         }
 
-        frame.render_widget(rpm_block, rpm_area);
-        frame.render_widget(time_block, time_area);
+        frame.render_widget(&rpm_block, rpm_area);
+        frame.render_widget(&time_block, time_area);
 
         let bottom_layout = Layout::horizontal([Constraint::Ratio(1, 2); 2]);
         let [start_stop_area, vacuum_pump_area] = bottom_area.layout(&bottom_layout);
@@ -95,7 +99,7 @@ impl TerminalState {
         let start_stop_text = Paragraph::new(if self.is_running { "Stop" } else { "Start" })
             .centered()
             .block(start_stop_block);
-        frame.render_widget(start_stop_text, start_stop_area);
+        frame.render_widget(&start_stop_text, start_stop_area);
 
         let vacuum_pump_block = Block::bordered()
             .title("Vacuum Pump")
@@ -105,11 +109,11 @@ impl TerminalState {
                 let vacuum_pump_text = Paragraph::new("Disable")
                     .centered()
                     .block(vacuum_pump_block);
-                frame.render_widget(vacuum_pump_text, vacuum_pump_area);
+                frame.render_widget(&vacuum_pump_text, vacuum_pump_area);
             }
             Level::Low => {
                 let vacuum_pump_text = Paragraph::new("Enable").centered().block(vacuum_pump_block);
-                frame.render_widget(vacuum_pump_text, vacuum_pump_area);
+                frame.render_widget(&vacuum_pump_text, vacuum_pump_area);
             }
         }
     }
