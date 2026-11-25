@@ -27,7 +27,7 @@ use sc_messages::icd::{HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE,
 use sc_messages::motion_profile::{self, Setpoint};
 use sc_messages::vacuum_pump::{self};
 use serial2::SerialPort;
-use static_cell::{ConstStaticCell, StaticCell};
+use static_cell::StaticCell;
 
 /// The maximum number of MCU logs kept in the TUI at a time.
 pub const MCU_LOG_CAPACITY: usize = 128;
@@ -43,11 +43,6 @@ pub const TOUCHSCREEN_DATA_SUB_DIR: &str = "touchscreen_data";
 
 /// The static cell for the serial port.
 pub static SERIAL_PORT: StaticCell<SerialPort> = StaticCell::new();
-
-/// The buffer used for sending [`HostMessage`]s.
-///
-/// Use this when calling [`App::new`].
-pub static SEND_BUFFER: ConstStaticCell<[u8; MAX_HOST_MESSAGE_SIZE]> = ConstStaticCell::new([0; _]);
 
 /// All the state for the host terminal.
 #[derive(Debug)]

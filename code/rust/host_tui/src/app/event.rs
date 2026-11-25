@@ -22,8 +22,13 @@ use static_cell::ConstStaticCell;
 
 /// The buffer to use when reading [`McuMessage`]s.
 ///
-/// Meant for [`spawn_mcu_thread`].
+/// Meant for [`spawn_rx_thread`].
 pub static READ_BUFFER: ConstStaticCell<[u8; MAX_MCU_MESSAGE_SIZE]> = ConstStaticCell::new([0; _]);
+
+/// The buffer to use when sending [`HostMessage`]s.
+///
+/// Meant for [`spawn_tx_thread`].
+pub static SEND_BUFFER: ConstStaticCell<[u8; MAX_HOST_MESSAGE_SIZE]> = ConstStaticCell::new([0; _]);
 
 /// All possible TUI events.
 #[derive(Clone, Debug)]

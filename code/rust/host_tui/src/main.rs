@@ -6,7 +6,10 @@ use clap::Parser;
 use color_eyre::{Result, eyre::Context};
 use host_tui::{
     Args,
-    app::{App, SEND_BUFFER, SERIAL_PORT, event::READ_BUFFER},
+    app::{
+        App, SERIAL_PORT,
+        event::{READ_BUFFER, SEND_BUFFER},
+    },
 };
 use sc_messages::icd::BAUD_RATE;
 use serial2::{CharSize, Parity, SerialPort, Settings, StopBits};
