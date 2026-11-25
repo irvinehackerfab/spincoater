@@ -15,7 +15,10 @@ use crate::{
         DisplayType, HEIGHT, WIDTH,
         terminal::channel::{TerminalReceiver, TuiEvent},
     },
-    runners::touchscreen::channel::{RunAt, RunnerRequest, RunnerSender},
+    runners::{
+        MAX_RPM,
+        touchscreen::channel::{RunAt, RunnerRequest, RunnerSender},
+    },
 };
 
 /// The static cell for the terminal.
@@ -117,7 +120,7 @@ impl TerminalState {
                     self.target_rpm = self.target_rpm.saturating_sub(100);
                 }
                 (MIDDLE_X.., 0..FIRST_THIRD_Y) => {
-                    self.target_rpm = self.target_rpm.saturating_add(100);
+                    self.target_rpm = self.target_rpm.saturating_add(100).min(MAX_RPM);
                 }
                 (0..MIDDLE_X, FIRST_THIRD_Y..SECOND_THIRD_Y) => {
                     self.target_time = self.target_time.saturating_sub(1);

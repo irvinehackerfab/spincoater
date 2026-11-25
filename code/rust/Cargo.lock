@@ -2017,6 +2017,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "system_identification"
+version = "0.1.0"
+dependencies = [
+ "color-eyre",
+ "csv",
+ "host_tui",
+ "rfd",
+]
+
+[[package]]
 name = "termina"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

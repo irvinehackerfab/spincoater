@@ -245,20 +245,32 @@ impl App {
                             .wrap_err("Failed to send single setpoint")?;
                     }
                 }
+                // Run system identification.
+                4 => {
+                    self.motor_data_file = Some(
+                        Self::open_log_file(MOTOR_DATA_SUB_DIR)
+                            .wrap_err("Failed to open log file")?,
+                    );
+                    self.to_mcu
+                        .send(HostMessage::MotionProfile(
+                            motion_profile::HostMessage::IdentifySystem,
+                        ))
+                        .wrap_err("Failed to start system identification")?;
+                }
                 // Stop the motion profile.
-                4 => self
+                5 => self
                     .to_mcu
                     .send(HostMessage::MotionProfile(
                         motion_profile::HostMessage::Stop,
                     ))
                     .wrap_err("Failed to stop motion profile")?,
                 // Enable the vacuum pump.
-                5 if self.mcu_state.is_none() => self
+                6 if self.mcu_state.is_none() => self
                     .to_mcu
                     .send(HostMessage::VacuumPump(vacuum_pump::HostMessage::Enable))
                     .wrap_err("Failed to enable vacuum pump")?,
                 // Disable the vacuum pump.
-                6 if self.mcu_state.is_none() => self
+                7 if self.mcu_state.is_none() => self
                     .to_mcu
                     .send(HostMessage::VacuumPump(vacuum_pump::HostMessage::Disable))
                     .wrap_err("Failed to disable vacuum pump")?,
@@ -274,11 +286,15 @@ impl App {
         match message {
             McuMessage::MotionProfile(mcu_message) => match mcu_message {
                 motion_profile::McuMessage::State(state) => {
-                    let full_state: MotionProfileState = state.into();
-                    self.mcu_state = Some(full_state.clone());
-                    self.motor_data_file
-                        .as_mut()
-                        .ok_or_eyre("The motor data file should be open.")?
+                    let full_state = self.mcu_state.insert(state.into());
+                    // Handle the case where the spincoater stops and starts between runs during sytem identification.
+                    let writer = if let Some(writer) = &mut self.motor_data_file {
+                        writer
+                    } else {
+                        let writer = Self::open_log_file(MOTOR_DATA_SUB_DIR)?;
+                        self.motor_data_file.insert(writer)
+                    };
+                    writer
                         .serialize(full_state)
                         .wrap_err("Failed to serialize to CSV file")?;
                 }
@@ -288,10 +304,10 @@ impl App {
                     // Close the writer.
                     self.motor_data_file = None;
                 }
-                motion_profile::McuMessage::Overflow => {
-                    // Keep the MCU state so the user can read it.
+                motion_profile::McuMessage::Overfull => {
+                    self.mcu_state = None;
                     self.mcu_logs.enqueue(
-                        "Arithmetic error, please fix it in the spincoater firmware".to_string(),
+                        "Cancelled: The MCU received too many spurious interrupts.".to_string(),
                     );
                     // Close the writer.
                     self.motor_data_file = None;

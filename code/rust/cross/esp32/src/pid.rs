@@ -35,21 +35,6 @@ const K_D: f32 = 0.;
 /// Units: duty cycle.
 const I_LIMIT: f32 = 20.;
 
-/// Calculates the difference between the setpoint and current RPM,
-/// which is the negative of the RPM error.
-///
-/// The result is clamped to [`i16::MIN`] and [`i16::MAX`].
-#[must_use]
-pub fn neg_error(setpoint_rpm: u16, current_rpm: u16) -> i16 {
-    setpoint_rpm
-        .checked_signed_diff(current_rpm)
-        .unwrap_or(if setpoint_rpm < current_rpm {
-            i16::MIN
-        } else {
-            i16::MAX
-        })
-}
-
 /// A PID controller.
 ///
 /// You should call `next_control_output` at a regular interval.
@@ -80,10 +65,9 @@ impl Pid {
     ///
     /// You should pass in `setpoint motor RPM - current motor RPM`.
     #[must_use]
-    pub fn next_control_output(&mut self, negative_error: i16) -> f32 {
+    pub fn next_control_output(&mut self, negative_error: f32) -> f32 {
         // We can use algebraic operators since we do not require determinism.
         // https://doc.rust-lang.org/core/primitive.f32.html#algebraic-operators
-        let negative_error = f32::from(negative_error);
         // P = K_P * error
         let p_term = negative_error.algebraic_mul(K_P);
         // I = total error + error * period * K_I

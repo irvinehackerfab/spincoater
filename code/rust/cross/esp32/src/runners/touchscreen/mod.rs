@@ -10,13 +10,18 @@ use crate::{
         encoder::{ENCODER_STATE, EncoderState, plate_to_motor_revolutions},
         pwm::cubic_conversion,
     },
-    pid::{Pid, neg_error},
+    pid::Pid,
     runners::LOOP_PERIOD,
 };
 use channel::{RunAt, RunnerReceiver, RunnerRequest};
+use defmt::error;
 use embassy_executor::task;
-use embassy_time::{Duration, Instant, Ticker, Timer};
-use esp_hal::{mcpwm::operator::PwmPin, peripherals::MCPWM0};
+use embassy_time::{Ticker, Timer};
+use esp_hal::{
+    mcpwm::operator::PwmPin,
+    peripherals::MCPWM0,
+    time::{Duration, Instant},
+};
 use sc_messages::pwm::{DutyCycle, HALF_POWER_DUTY, STOP_DUTY};
 
 /// The time between motor/time updates on the terminal.
@@ -61,7 +66,7 @@ impl Runner {
                     if self.should_stop() {
                         continue 'outer;
                     }
-                    if ENCODER_STATE.with(|s| s.rpm) == 0 {
+                    if ENCODER_STATE.with(|buffer| buffer.is_empty()) {
                         break;
                     }
                 }
@@ -78,7 +83,7 @@ impl Runner {
         let mut previous_log = starting_time;
         // Feedforward
         // First we need to convert from plate rpm to motor rpm.
-        let setpoint_rpm = plate_to_motor_revolutions(run_at.rpm);
+        let setpoint_rpm = plate_to_motor_revolutions(f32::from(run_at.rpm));
         let setpoint_duty_cycle = cubic_conversion(setpoint_rpm);
 
         // Feedback
@@ -102,8 +107,13 @@ impl Runner {
             }
 
             // Feedback
-            let current_rpm = ENCODER_STATE.with(|state| state.rpm);
-            let negative_rpm_error = neg_error(setpoint_rpm, current_rpm);
+            let Some(current_rpm) = ENCODER_STATE.with(EncoderState::calculate_rpm) else {
+                error!(
+                    "The buffer overfilled due to too many spurious interrupts. Please consider increasing the buffer size."
+                );
+                break;
+            };
+            let negative_rpm_error = setpoint_rpm - current_rpm;
             let output = pi_controller.next_control_output(negative_rpm_error);
             let duty_cycle = DutyCycle::from(setpoint_duty_cycle.add(output));
 
@@ -117,6 +127,12 @@ impl Runner {
                 reason = "Timer is monotonic and this program will not run for 36,558 years so the time will not overflow."
             )]
             if now - previous_log > LOG_PERIOD {
+                #[allow(clippy::cast_sign_loss, reason = "RPM is always positive")]
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    reason = "Float to int casts are saturating"
+                )]
+                let current_rpm = current_rpm as u16;
                 let state = RunAt::new(current_rpm, time_since_start_secs);
                 self.to_terminal.send(TuiEvent::Runner(state)).await;
                 previous_log = now;

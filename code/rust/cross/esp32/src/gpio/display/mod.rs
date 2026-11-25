@@ -22,7 +22,7 @@ use mipidsi::{
 use static_cell::{ConstStaticCell, StaticCell};
 
 /// The size of the buffers used for SPI.
-pub const SPI_BUFFER_SIZE: usize = 32736;
+pub const SPI_BUFFER_SIZE: usize = 1024;
 
 /// The buffer used for display pixels.
 pub static SPI_BUFFER: ConstStaticCell<[u8; SPI_BUFFER_SIZE]> = ConstStaticCell::new([0u8; _]);

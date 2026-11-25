@@ -1,84 +1,210 @@
 //! This module contains all encoder functionality.
+//!
+//! How to calculate motor RPM:
+//! 1 interrupt * (1 motor revolution / 2 interrupts) * 1/(`time_since_last_interrupt` μs) * (10^6 μs / 1 s) * (60 s / 1 min)
+//!     = 30,000,000 revolution μs / (`time_since_last_interrupt` μs) min
+//! Final units: motor revolutions per minute
 
-use core::ops::Div;
 use embassy_executor::task;
 use esp_hal::{gpio::Input, time::Instant};
 use esp_sync::NonReentrantMutex;
-use muldiv::MulDiv;
+use heapless::Vec;
 use sc_messages::{MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
+
+use crate::runners::{LOOP_PERIOD_MILLIS_USIZE, MAX_RPM};
 
 /// Provides global access to the encoder state.
 pub static ENCODER_STATE: NonReentrantMutex<EncoderState> =
-    NonReentrantMutex::new(EncoderState::new(Instant::EPOCH, 0));
+    NonReentrantMutex::new(EncoderState::new());
+
+/// The length of the buffer, set programatically based on the maximum allowed RPM and loop period.
+///
+/// Explanation:
+/// [`MAX_RPM`] * [`MOTOR_REVOLUTIONS`] / [`PLATE_REVOLUTIONS`] = max motor revolutions / 1 min
+///
+/// (max revolutions / 1 min) * (2 interrupts / 1 revolution) * (1 min / 60 sec) * (1 sec / 10^3 ms) * [`LOOP_PERIOD_MILLIS`]
+///     = the max number of interrupts that could occur within the loop period.
+/// Final units: interrupts
+///
+/// We add a few extra to handle spurious interrupts.
+pub const BUFFER_LENGTH: usize =
+    MAX_RPM as usize * MOTOR_REVOLUTIONS as usize * 2 * LOOP_PERIOD_MILLIS_USIZE
+        / (PLATE_REVOLUTIONS as usize * 60 * 1000)
+        + 4;
 
 /// Data that is used by the encoder interrupt.
 #[derive(Debug)]
 pub struct EncoderState {
-    /// The previous execution of the encoder interrupt.
-    pub previous_time: Instant,
-    /// The last recorded plate RPM.
-    pub rpm: u16,
+    /// The buffer that stores all interrupt times between runner loop iterations.
+    ///
+    /// Must always have at least one element.
+    time_buffer: Vec<Instant, BUFFER_LENGTH>,
+    /// Stores whether or not too many times were pushed to the buffer.
+    overfull: bool,
 }
 
 impl EncoderState {
     /// Creates a new encoder state.
     #[must_use]
-    pub const fn new(previous_time: Instant, rpm: u16) -> Self {
-        Self { previous_time, rpm }
+    pub const fn new() -> Self {
+        Self {
+            time_buffer: Vec::from_array([Instant::EPOCH]),
+            overfull: false,
+        }
     }
 
-    /// Calculates the rpm between the last interrupt and now.
-    ///
-    /// Stores the result in the ring buffer.
-    ///
-    /// # Panics
-    /// Panics if this method is called two times in one microsecond (which will never happen)
-    pub fn calculate_rpm(&mut self, now: Instant) {
+    /// Appends an item to the back of the buffer.
+    fn push(&mut self, now: Instant) {
+        /// The maximum allowed motor RPM that can be stored in the buffer.
+        ///
+        /// Some padding should be added for flexibility, hence the `+ 1000`.
+        const MAX_ALLOWED_RPM: u64 =
+            (MAX_RPM as u64 + 1000) * MOTOR_REVOLUTIONS as u64 / PLATE_REVOLUTIONS as u64;
+        /// The minimum difference between two times that can be stored in the buffer.
+        const MIN_ALLOWED_DELTA: u64 = 30_000_000 / MAX_ALLOWED_RPM;
+        // Simple filter to remove spurious interrupts
+        let previous_time = self
+            .time_buffer
+            .last()
+            .unwrap_or_else(|| unreachable!("Buffer is never empty"));
         #[allow(
             clippy::arithmetic_side_effects,
             reason = "Timer is monotonic and this program will not run for 36,558 years so the time will not overflow."
         )]
-        let time_since_last_interrupt = now - self.previous_time;
-        // 1 interrupt * (1 motor revolution / 2 interrupts) * 1/(`time_since_last_interrupt` μs) * (10^6 μs / 1 s) * (60 s / 1 min)
-        // = 30,000,000 / `time_since_last_interrupt`
-        // Final units: motor revolutions per minute
-        let rpm = 30_000_000.div(
-            // The time will never be 0 because the CPU cannot calculate the RPM and re-run the method in the same microsecond.
-            time_since_last_interrupt
-                .as_micros()
-                .try_into()
-                .unwrap_or(usize::MAX),
-        );
-        // We filter out RPMs greater than u16::MAX because it only exceeds u16::MAX when an encoder glitch occurs.
-        if let Ok(rpm) = u16::try_from(rpm) {
-            self.rpm = rpm;
+        let delta_time = now - *previous_time;
+        if delta_time.as_micros() > MIN_ALLOWED_DELTA && self.time_buffer.push(now).is_err() {
+            self.overfull = true;
         }
-        self.previous_time = now;
+    }
+
+    /// Whether the buffer is empty.
+    ///
+    /// The buffer is considered empty when no interrupts have written to it.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.time_buffer.len() == 1
     }
 
     /// Resets the encoder state.
+    ///
+    /// The first element is set to the current time so that the very next interrupt results in a valid RPM.
     pub fn reset(&mut self) {
-        self.previous_time = Instant::now();
-        self.rpm = 0;
+        self.time_buffer.clear();
+        let _ = self.time_buffer.push(Instant::now());
+        self.overfull = false;
+    }
+
+    /// Calculates the average motor RPM using the times accumulated since the last call to this method.
+    ///
+    /// Returns [`None`] if the buffer overfilled. If this is the case, the runner should stop cleanly.
+    pub fn calculate_rpm(&mut self) -> Option<f32> {
+        if self.overfull {
+            return None;
+        }
+        let rpms = self.time_buffer.windows(2).map(|time_pair| {
+            #[allow(
+                clippy::arithmetic_side_effects,
+                reason = "Timer is monotonic and this program will not run for 36,558 years so the time will not overflow."
+            )]
+            let delta_time = time_pair[1] - time_pair[0];
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "The program will not run for 36,558 years"
+            )]
+            let delta_time = delta_time.as_micros() as f32;
+            30_000_000f32.algebraic_div(delta_time)
+        });
+        // Windows returns the exact size.
+        let size = rpms.size_hint().0;
+        if size == 0 {
+            return Some(0.);
+        }
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "The max size of the time buffer is low enough that precision loss will never occur"
+        )]
+        let average = rpms
+            .fold(0f32, f32::algebraic_add)
+            .algebraic_div(size as f32);
+        self.mark_as_read();
+        Some(average)
+    }
+
+    /// Marks the encoder state as read.
+    ///
+    /// Only the last time is kept in the buffer so that the very next interrupt results in a valid RPM.
+    fn mark_as_read(&mut self) {
+        #[allow(
+            clippy::arithmetic_side_effects,
+            reason = "Length is always greater than 0"
+        )]
+        let end_idx = self.time_buffer.len() - 1;
+        self.time_buffer.swap(0, end_idx);
+        self.time_buffer.truncate(1);
+    }
+}
+
+impl Default for EncoderState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Stores the information needed to calculate angular acceleration every loop iteration
+#[derive(Debug)]
+pub struct Differentiator {
+    previous_rpm: f32,
+    /// Units: minutes
+    previous_time: f32,
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "The program will not run for 36,558 years"
+)]
+impl Differentiator {
+    /// Creates a new diferentiator.
+    #[must_use]
+    pub fn new(now: Instant) -> Self {
+        let now =
+            (now.duration_since_epoch().as_micros() as f32).algebraic_div(const { 1e6 * 60. });
+        Self {
+            previous_rpm: 0.,
+            previous_time: now,
+        }
+    }
+
+    /// Resets the differentiator.
+    pub fn reset(&mut self, now: Instant) {
+        self.previous_rpm = 0.;
+        self.previous_time =
+            (now.duration_since_epoch().as_micros() as f32).algebraic_div(const { 1e6 * 60. });
+    }
+
+    /// Calculates the angular acceleration.
+    #[must_use]
+    pub fn differentiate(&mut self, rpm: f32, now: Instant) -> f32 {
+        let now =
+            (now.duration_since_epoch().as_micros() as f32).algebraic_div(const { 1e6 * 60. });
+        let accel = rpm
+            .algebraic_sub(self.previous_rpm)
+            .algebraic_div(now.algebraic_sub(self.previous_time));
+        self.previous_rpm = rpm;
+        self.previous_time = now;
+        accel
     }
 }
 
 /// Converts from plate revolutions to motor revolutions.
-///
-/// The return value is capped at [`u16::MAX`].
 #[must_use]
-pub fn plate_to_motor_revolutions(rpm: u16) -> u16 {
-    rpm.mul_div_round(MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS)
-        .unwrap_or(u16::MAX)
+pub fn plate_to_motor_revolutions(rpm: f32) -> f32 {
+    rpm.algebraic_mul(const { MOTOR_REVOLUTIONS as f32 / PLATE_REVOLUTIONS as f32 })
 }
 
 /// Converts from motor revolutions to plate revolutions.
-///
-/// The return value is capped at [`u16::MAX`].
 #[must_use]
-pub fn motor_to_plate_revolutions(rpm: u16) -> u16 {
-    rpm.mul_div_round(PLATE_REVOLUTIONS, MOTOR_REVOLUTIONS)
-        .unwrap_or(u16::MAX)
+pub fn motor_to_plate_revolutions(rpm: f32) -> f32 {
+    rpm.algebraic_mul(const { PLATE_REVOLUTIONS as f32 / MOTOR_REVOLUTIONS as f32 })
 }
 
 /// The task for detecting motor revolutions.
@@ -89,7 +215,10 @@ pub async fn detect_motor_revolutions(mut encoder: Input<'static>) -> ! {
         // Get the time immediately, before the mutex busy-waits.
         // This prevents the runner from messing with RPM calculation by accessing the mutex.
         let now = Instant::now();
-        // An interrupt occurred, so it's time to calculate the rpm.
-        ENCODER_STATE.with(|state| state.calculate_rpm(now));
+        // Write the time value so that the runner can calculate angular velocity and acceleration later.
+        // The buffer is large enough that it should never fill up.
+        ENCODER_STATE.with(|buffer| {
+            buffer.push(now);
+        });
     }
 }

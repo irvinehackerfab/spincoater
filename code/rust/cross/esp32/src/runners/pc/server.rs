@@ -179,6 +179,8 @@ impl ServerTx {
             let Ok(used) = to_slice_cobs(message, self.send_buffer)
             // .inspect_err(|err| println!("Failed to serialize: {err}"))
             else {
+                // Release the message
+                self.from_all.receive_done();
                 continue;
             };
             // Release the message

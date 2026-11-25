@@ -23,7 +23,7 @@ use esp_hal::{
 use esp_println as _;
 use esp_rtos::embassy::InterruptExecutor;
 use esp32::{
-    SECOND_CORE_EXECUTOR, SECOND_CORE_STACK,
+    SECOND_CORE_INTERRUPT_EXECUTOR, SECOND_CORE_STACK,
     gpio::{
         encoder::detect_motor_revolutions,
         pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER, SETPOINTS},
@@ -96,7 +96,7 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.FROM_CPU_INTR1,
         SECOND_CORE_STACK.take(),
         move || {
-            let executor = SECOND_CORE_EXECUTOR
+            let executor = SECOND_CORE_INTERRUPT_EXECUTOR
                 .init_with(|| InterruptExecutor::new(peripherals.FROM_CPU_INTR2));
             let spawner = executor.start(Priority::Priority3);
             spawner.spawn(

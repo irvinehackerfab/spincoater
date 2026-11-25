@@ -1,7 +1,7 @@
 //! This module contains the channel functionality for the touchscreen runner.
 
 use embassy_sync::{
-    blocking_mutex::raw::NoopRawMutex,
+    blocking_mutex::raw::CriticalSectionRawMutex,
     channel::{Channel, Receiver, Sender},
 };
 use static_cell::ConstStaticCell;
@@ -10,17 +10,19 @@ use static_cell::ConstStaticCell;
 pub const RUNNER_CHANNEL_SIZE: usize = 1;
 /// Used for passing messages to the terminal.
 ///
-/// This uses `NoopRawMutex` because data is only shared in one executor.
+/// This uses [`CriticalSectionRawMutex`] because data is shared between executors.
 /// This does not use a zerocopy channel because [`RunRequest`] is cheap to copy.
 pub static RUNNER_CHANNEL: ConstStaticCell<
-    Channel<NoopRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>,
+    Channel<CriticalSectionRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>,
 > = ConstStaticCell::new(Channel::new());
 
 /// The type of the runner channel sender.
-pub type RunnerSender = Sender<'static, NoopRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>;
+pub type RunnerSender =
+    Sender<'static, CriticalSectionRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>;
 
 /// The type of the runner channel receiver.
-pub type RunnerReceiver = Receiver<'static, NoopRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>;
+pub type RunnerReceiver =
+    Receiver<'static, CriticalSectionRawMutex, RunnerRequest, RUNNER_CHANNEL_SIZE>;
 
 /// The message types sent between the terminal and runner.
 pub enum RunnerRequest {

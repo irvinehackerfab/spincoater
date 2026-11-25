@@ -24,7 +24,7 @@ pub struct MotionProfileSetpoint {
     // I would like to use `embassy_time::duration::Duration`,
     // but it doesn't impl Serialize.
     #[serde(rename = "time (micros)")]
-    pub time: u64,
+    pub time: u32,
 }
 
 impl From<MotionProfileSetpoint> for Setpoint {
@@ -60,26 +60,30 @@ impl From<MotionProfileSetpoint> for Setpoint {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MotionProfileState {
     /// The setpoint motor RPM.
-    pub setpoint_rpm: u16,
+    pub setpoint_rpm: f32,
     /// The setpoint plate RPM.
     pub setpoint_plate_rpm: f64,
     /// The measured motor RPM.
-    pub current_rpm: u16,
+    pub current_rpm: f64,
     /// The measured plate RPM.
     pub current_plate_rpm: f64,
     /// Current motor RPM - setpoint motor RPM.
-    pub rpm_error: i16,
+    pub rpm_error: f32,
     /// Setpoint plate RPM - current plate RPM.
     pub plate_rpm_error: f64,
+    /// The motor angular acceleration in RPM per minute.
+    pub current_angular_accel: f64,
+    /// The plate angular acceleration in RPM per minute.
+    pub plate_angular_accel: f64,
     /// The current duty cycle being set to try and reach the setpoint.
     pub duty_cycle: DutyCycle,
-    /// The duty cycle from range 0.0..1.0.
-    pub duty_cycle_f32: f32,
+    /// The duty cycle from range 0.0..=1.0.
+    pub duty_cycle_f64: f64,
     /// The time (in micros) since the motion profile started.
     // I would like to use `embassy_time::duration::Duration`,
     // but it doesn't impl Serialize.
     #[serde(rename = "time (micros)")]
-    pub time: u64,
+    pub time: u32,
 }
 
 impl MotionProfileState {
@@ -88,7 +92,7 @@ impl MotionProfileState {
         let paragraph = Paragraph::new(Text::from_iter([
             Line::raw(format!(
                 "Time (s): {}",
-                Duration::from_micros(self.time).as_secs_f64()
+                Duration::from_micros(u64::from(self.time)).as_secs_f64()
             )),
             Line::raw(format!("Setpoint RPM: {}", self.setpoint_rpm)),
             Line::raw(format!("Setpoint plate RPM: {}", self.setpoint_plate_rpm)),
@@ -97,7 +101,7 @@ impl MotionProfileState {
             Line::raw(format!("RPM error: {}", self.rpm_error)),
             Line::raw(format!("Plate RPM error: {}", self.plate_rpm_error)),
             Line::raw(format!("Duty Cycle (0..{PERIOD}): {}", self.duty_cycle)),
-            Line::raw(format!("Duty Cycle (0.0..1.0): {}", self.duty_cycle_f32)),
+            Line::raw(format!("Duty Cycle (0.0..1.0): {}", self.duty_cycle_f64)),
         ]))
         .block(block);
         frame.render_widget(paragraph, area);
@@ -109,12 +113,14 @@ impl From<motion_profile::State> for MotionProfileState {
         Self {
             setpoint_rpm: state.setpoint_rpm,
             setpoint_plate_rpm: f64::from(state.setpoint_rpm) * MOTOR_TO_PLATE_CONVERSION,
-            current_rpm: state.current_rpm,
+            current_rpm: f64::from(state.current_rpm),
             current_plate_rpm: f64::from(state.current_rpm) * MOTOR_TO_PLATE_CONVERSION,
             rpm_error: state.rpm_error,
             plate_rpm_error: f64::from(state.rpm_error) * MOTOR_TO_PLATE_CONVERSION,
+            current_angular_accel: f64::from(state.angular_accel),
+            plate_angular_accel: f64::from(state.angular_accel) * MOTOR_TO_PLATE_CONVERSION,
             duty_cycle: state.duty_cycle,
-            duty_cycle_f32: f32::from(*state.duty_cycle) / f32::from(PERIOD),
+            duty_cycle_f64: f64::from(*state.duty_cycle) / f64::from(PERIOD),
             time: state.time,
         }
     }

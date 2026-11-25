@@ -16,10 +16,12 @@ pub enum McuMessage {
     ///
     /// The MCU will send this while running.
     State(State),
-    /// The spincoater finished the motion profile.
+    /// The MCU finished the motion profile.
     Finished,
-    /// An arithmetic error occured somewhere in the MCU program.
-    Overflow,
+    /// The MCU received too many spurious interrupts.
+    ///
+    /// The internal buffer may need to be increased.
+    Overfull,
 }
 
 /// All message types sent from the host PC to the MCU.
@@ -41,6 +43,11 @@ pub enum HostMessage {
     ///
     /// The MCU will only accept this while disabled.
     Run(Setpoint),
+    /// Immediately run two times--once with a linearly increasing duty cycle
+    /// and once with a constant duty cycle.
+    ///
+    /// The MCU will only accept this while disabled.
+    IdentifySystem,
     /// Stop the motion profile and discard it.
     ///
     /// The MCU will only accept this while enabled.
@@ -58,7 +65,7 @@ pub struct Setpoint {
     // I would like to use `embassy_time::duration::Duration`,
     // but it doesn't impl Serialize.
     #[serde(rename = "time (micros)")]
-    pub time: u64,
+    pub time: u32,
 }
 
 /// Setpoints are ordered by time.
@@ -76,18 +83,20 @@ impl PartialOrd for Setpoint {
 }
 
 /// The current state of the motion profile.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct State {
     /// The setpoint motor RPM.
-    pub setpoint_rpm: u16,
+    pub setpoint_rpm: f32,
     /// The measured motor RPM.
-    pub current_rpm: u16,
+    pub current_rpm: f32,
     /// Current RPM - setpoint RPM.
-    pub rpm_error: i16,
+    pub rpm_error: f32,
+    /// The computed motor angular acceleration in RPM per minute.
+    pub angular_accel: f32,
     /// The current duty cycle being set to try and reach the setpoint.
     pub duty_cycle: DutyCycle,
     /// The time (in micros) since the motion profile started.
     // I would like to use `embassy_time::duration::Duration`,
     // but it doesn't impl Serialize.
-    pub time: u64,
+    pub time: u32,
 }

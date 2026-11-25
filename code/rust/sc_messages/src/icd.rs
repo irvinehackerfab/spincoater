@@ -83,9 +83,10 @@ mod test {
             .expect("Failed to fit `Finished` in `MAX_MCU_MESSAGE_SIZE` bytes");
 
         let message = McuMessage::MotionProfile(motion_profile::McuMessage::State(State {
-            setpoint_rpm: 1000,
-            current_rpm: 1000,
-            rpm_error: 100,
+            setpoint_rpm: 1000.,
+            current_rpm: 1000.,
+            rpm_error: 100.,
+            angular_accel: 100.,
             duty_cycle: DutyCycle::from(60000u16),
             time: 100_000,
         }));
@@ -93,11 +94,12 @@ mod test {
             .expect("Failed to fit `State` in `MAX_MCU_MESSAGE_SIZE` bytes");
 
         let message = McuMessage::MotionProfile(motion_profile::McuMessage::State(State {
-            setpoint_rpm: u16::MAX,
-            current_rpm: u16::MAX,
-            rpm_error: i16::MAX,
+            setpoint_rpm: f32::from(u16::MAX),
+            current_rpm: f32::from(u16::MAX),
+            rpm_error: f32::from(i16::MAX),
+            angular_accel: f32::from(u16::MAX),
             duty_cycle: DutyCycle::from(u16::MAX),
-            time: u64::MAX,
+            time: u32::MAX,
         }));
         to_vec_cobs::<_, MAX_MCU_MESSAGE_SIZE>(&message)
             .expect("Failed to fit `State` in `MAX_MCU_MESSAGE_SIZE` bytes");
@@ -122,7 +124,7 @@ mod test {
 
         let message = HostMessage::MotionProfile(motion_profile::HostMessage::Add(Setpoint {
             rpm: u16::MAX,
-            time: u64::MAX,
+            time: u32::MAX,
         }));
         to_vec_cobs::<_, MAX_HOST_MESSAGE_SIZE>(&message)
             .expect("Failed to fit `State` in `MAX_MCU_MESSAGE_SIZE` bytes");
