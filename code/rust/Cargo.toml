@@ -16,6 +16,8 @@ clap = "4.6.10"
 color-eyre = "0.6.5"
 # For logging
 csv = "1.4.0"
+# For doing Ordinary Least Squares in system identification
+nalgebra = "0.35.0"
 # For no_std serialization
 postcard = { version = "1.2.0", default-features = false }
 # For TUI

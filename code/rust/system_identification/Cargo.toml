@@ -9,6 +9,7 @@ license.workspace = true
 color-eyre.workspace = true
 csv.workspace = true
 host_tui = { path = "../host_tui" }
+nalgebra.workspace = true
 rfd.workspace = true
 
 [lints]
