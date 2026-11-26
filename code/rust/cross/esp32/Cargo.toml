@@ -88,17 +88,8 @@ embedded-graphics = { version = "0.8.2", features = ["defmt"] }
 # The dependencies below are used for the display.
 embedded-hal = { version = "1.0.0", features = ["defmt-03"] }
 embedded-hal-bus = { version = "0.3.0", features = ["defmt-03"] }
-# Alternate mousefood font with unnecessary characters removed to save binary space
-ibm437 = {
-  version = "0.5.0",
-  default-features = false,
-  features = [
-    "embedded-graphics-backend",
-    "regular9x14",
-  ]
-}
 mipidsi = { version = "0.10.0", features = ["defmt"] }
-mousefood = { version = "0.5.3", default-features = false }
+mousefood = { version = "0.5.3", default-features = false, features = ["fonts"] }
 ratatui = {
   version = "0.30.2",
   default-features = false,

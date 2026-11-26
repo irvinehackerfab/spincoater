@@ -38,7 +38,6 @@ use esp32::{
     },
     runners::touchscreen::{Runner, channel::RUNNER_CHANNEL},
 };
-use ibm437::IBM437_9X14_REGULAR;
 use mipidsi::{interface::SpiInterface, models::ILI9341Rgb565};
 use mousefood::{EmbeddedBackend, EmbeddedBackendConfig};
 use ratatui::Terminal;
@@ -174,11 +173,7 @@ async fn main(spawner: Spawner) -> ! {
                 .init(&mut Delay::new())
                 .expect("Failed to init display")
         });
-        let config = EmbeddedBackendConfig {
-            // The default font is too small so we use a bigger (and more optimized) one
-            font_regular: IBM437_9X14_REGULAR,
-            ..EmbeddedBackendConfig::default()
-        };
+        let config = EmbeddedBackendConfig::default();
         let backend = EmbeddedBackend::new(display, config);
         Terminal::new(backend).expect("Failed to create terminal")
     });

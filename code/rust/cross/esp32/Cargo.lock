@@ -613,6 +613,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "embedded-graphics-unicodefonts"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a82ef1580d1bff3e89bd3e68069acb24910b66001aaab1738ce9de8d03d2ab1e"
+dependencies = [
+ "embedded-graphics",
+]
+
+[[package]]
 name = "embedded-hal"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1008,7 +1017,6 @@ dependencies = [
  "esp-rtos",
  "esp-sync",
  "heapless 0.9.4",
- "ibm437",
  "mipidsi",
  "mousefood",
  "muldiv",
@@ -1316,15 +1324,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ibm437"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12425c33a983bdb1c18cf0c5f1b5323e9bd4b9d52e1fdb9990a753e8cc9533da"
-dependencies = [
- "embedded-graphics",
-]
-
-[[package]]
 name = "ident_case"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1540,6 +1539,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e96920f19c644558ed60626631d058f1a46ff9ca8120fa0574dc2459d89d106"
 dependencies = [
  "embedded-graphics",
+ "embedded-graphics-unicodefonts",
  "ratatui-core",
  "thiserror",
 ]
