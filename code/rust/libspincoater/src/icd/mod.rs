@@ -6,14 +6,15 @@
 //! - 1 stop bit
 //! - No flow control
 //! - COBS encoding
+//!
+//! Wire format: [Postcard](https://postcard.rs/wire/1.0/wire-format.html)
+//! (useful if you want to communicate in a language other than Rust)
+
+pub mod motion_profile;
+pub mod vacuum_pump;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-
-use crate::{
-    motion_profile::{self},
-    vacuum_pump::{self},
-};
 
 /// The baud rate for UART communication.
 ///
@@ -65,10 +66,7 @@ pub enum HostMessage {
 mod test {
     use postcard::to_vec_cobs;
 
-    use crate::{
-        motion_profile::{Setpoint, State},
-        pwm::DutyCycle,
-    };
+    use crate::icd::motion_profile::{Setpoint, State};
 
     use super::*;
 
@@ -85,9 +83,10 @@ mod test {
         let message = McuMessage::MotionProfile(motion_profile::McuMessage::State(State {
             setpoint_rpm: 1000.,
             current_rpm: 1000.,
+            estimated_rpm: 1000.,
             rpm_error: 100.,
             angular_accel: 100.,
-            duty_cycle: DutyCycle::from(60000u16),
+            duty_cycle: 60000_f32,
             time: 100_000,
         }));
         to_vec_cobs::<_, MAX_MCU_MESSAGE_SIZE>(&message)
@@ -96,9 +95,10 @@ mod test {
         let message = McuMessage::MotionProfile(motion_profile::McuMessage::State(State {
             setpoint_rpm: f32::from(u16::MAX),
             current_rpm: f32::from(u16::MAX),
+            estimated_rpm: f32::from(u16::MAX),
             rpm_error: f32::from(i16::MAX),
             angular_accel: f32::from(u16::MAX),
-            duty_cycle: DutyCycle::from(u16::MAX),
+            duty_cycle: f32::from(u16::MAX),
             time: u32::MAX,
         }));
         to_vec_cobs::<_, MAX_MCU_MESSAGE_SIZE>(&message)

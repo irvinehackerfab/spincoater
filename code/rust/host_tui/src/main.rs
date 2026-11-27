@@ -11,7 +11,7 @@ use host_tui::{
         event::{READ_BUFFER, SEND_BUFFER},
     },
 };
-use sc_messages::icd::BAUD_RATE;
+use libspincoater::icd::BAUD_RATE;
 use serial2::{CharSize, Parity, SerialPort, Settings, StopBits};
 use serialport::{SerialPortType, available_ports};
 use std::io::Write;

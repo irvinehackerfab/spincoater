@@ -3,14 +3,12 @@
 pub mod channel;
 pub mod server;
 
-use core::ops::Neg;
-
 use crate::{
     gpio::{
         encoder::{Differentiator, ENCODER_STATE, EncoderState},
         pwm::{SETPOINT_LIST_LENGTH, cubic_conversion},
     },
-    pid::Pid,
+    motor_control::pid::Pid,
     runners::{
         LOOP_PERIOD, MAX_RPM,
         pc::channel::{ResponseSenderMutex, RunnerRequestReceiver},
@@ -20,9 +18,13 @@ use embassy_executor::task;
 use embassy_time::{Ticker, Timer};
 use esp_hal::{mcpwm::operator::PwmPin, peripherals::MCPWM0, time::Instant};
 use heapless::Vec;
-use sc_messages::{
-    icd,
-    motion_profile::{HostMessage, McuMessage, Setpoint, State},
+use libspincoater::{
+    icd::{
+        self,
+        motion_profile::{
+            HostMessage, McuMessage, Setpoint, State, next_setpoint_pair, next_setpoint_rpm,
+        },
+    },
     pwm::{DutyCycle, HALF_POWER_DUTY, STOP_DUTY},
 };
 
@@ -88,7 +90,7 @@ impl Runner {
             }
             match run_kind {
                 RunKind::MotionProfile => self.execute_motion_profile().await,
-                RunKind::Constant(setpoint) => self.execute_single_rpm(&setpoint).await,
+                RunKind::Constant(setpoint) => self.execute_single_rpm(setpoint).await,
                 RunKind::SystemIdentification => self.execute_system_identification().await,
             }
         }
@@ -152,7 +154,7 @@ impl Runner {
 
     /// Executes a single RPM,
     /// logging info every iteration and checking for a stop command.
-    async fn execute_single_rpm(&mut self, setpoint: &Setpoint) {
+    async fn execute_single_rpm(&mut self, setpoint: Setpoint) {
         let starting_time = Instant::now();
         let mut ticker = Ticker::every(LOOP_PERIOD);
         let mut differentiator = Differentiator::new(starting_time);
@@ -195,16 +197,18 @@ impl Runner {
             // Feedback
             let negative_rpm_error = setpoint_rpm - current_rpm;
             let output = pi_controller.next_control_output(negative_rpm_error);
-            let duty_cycle = DutyCycle::from(setpoint_duty_cycle + output);
+            let duty_cycle = setpoint_duty_cycle + output;
 
             // Limit to half of the max power to avoid tripping overcurrent protection
-            self.pwm_pin.set_timestamp(duty_cycle.min(HALF_POWER_DUTY));
+            self.pwm_pin
+                .set_timestamp(DutyCycle::from(duty_cycle).min(HALF_POWER_DUTY));
 
             // Logging
             let state = State {
                 setpoint_rpm,
                 current_rpm,
-                rpm_error: negative_rpm_error.neg(),
+                estimated_rpm: 0.,
+                rpm_error: -negative_rpm_error,
                 angular_accel: current_angular_accel,
                 duty_cycle,
                 time: elapsed_since_start_micros,
@@ -258,17 +262,20 @@ impl Runner {
             // Feedforward
             // Get next pair of setpoints.
             // If there are no more, the motion profile is finished.
-            let Some((previous_setpoint, current_setpoint)) =
-                self.next_setpoint_pair(&mut setpoint_idx, elapsed_since_start_micros)
-            else {
+            let Some((previous_setpoint, current_setpoint)) = next_setpoint_pair(
+                self.setpoints,
+                &mut setpoint_idx,
+                elapsed_since_start_micros,
+            ) else {
                 break McuMessage::Finished;
             };
 
             // Get setpoint rpm.
-            let setpoint_rpm = Self::next_setpoint_rpm(
+            #[allow(clippy::cast_precision_loss)]
+            let setpoint_rpm = next_setpoint_rpm(
                 previous_setpoint,
                 current_setpoint,
-                elapsed_since_start_micros,
+                elapsed_since_start_micros as f32,
             );
             // Then we need to interpolate to find the required duty cycle.
             let setpoint_duty_cycle = cubic_conversion(setpoint_rpm);
@@ -276,16 +283,18 @@ impl Runner {
             // Feedback
             let negative_rpm_error = setpoint_rpm - current_rpm;
             let output = pi_controller.next_control_output(negative_rpm_error);
-            let duty_cycle = DutyCycle::from(setpoint_duty_cycle + output);
+            let duty_cycle = setpoint_duty_cycle + output;
 
             // Limit to half of the max power to avoid tripping overcurrent protection
-            self.pwm_pin.set_timestamp(duty_cycle.min(HALF_POWER_DUTY));
+            self.pwm_pin
+                .set_timestamp(DutyCycle::from(duty_cycle).min(HALF_POWER_DUTY));
 
             // Logging
             let state = State {
                 setpoint_rpm,
                 current_rpm,
-                rpm_error: negative_rpm_error.neg(),
+                estimated_rpm: 0.,
+                rpm_error: -negative_rpm_error,
                 angular_accel: current_angular_accel,
                 duty_cycle,
                 time: elapsed_since_start_micros,
@@ -326,9 +335,9 @@ impl Runner {
         let mut differentiator = Differentiator::new(starting_time);
         let mut message_to_send = McuMessage::Finished;
         // Run at a linearly increasing duty cycle
-        'run_1: for duty_cycle in STOP_DUTY..HALF_POWER_DUTY {
-            // Run each duty cycle 4 times so that the first test takes 64 seconds.
-            for _ in 0..4 {
+        'run_1: for duty_cycle in STOP_DUTY..HALF_POWER_DUTY - 400 {
+            // Run each duty cycle 8 times so that the first test takes 160 seconds.
+            for _ in 0..20 {
                 let now = Instant::now();
 
                 // Check for stop requests.
@@ -359,9 +368,10 @@ impl Runner {
                 let state = State {
                     setpoint_rpm: 0.,
                     current_rpm,
+                    estimated_rpm: 0.,
                     rpm_error: 0.,
                     angular_accel: current_angular_accel,
-                    duty_cycle: DutyCycle::from(duty_cycle),
+                    duty_cycle: f32::from(duty_cycle),
                     time: elapsed_since_start_micros,
                 };
                 self.send_message(&McuMessage::State(state)).await;
@@ -421,9 +431,10 @@ impl Runner {
             let state = State {
                 setpoint_rpm: 0.,
                 current_rpm,
+                estimated_rpm: 0.,
                 rpm_error: 0.,
                 angular_accel: current_angular_accel,
-                duty_cycle: DutyCycle::from(SYS_ID_CONSTANT_DUTY),
+                duty_cycle: f32::from(SYS_ID_CONSTANT_DUTY),
                 time: elapsed_since_start_micros,
             };
             self.send_message(&McuMessage::State(state)).await;
@@ -436,62 +447,6 @@ impl Runner {
         // Report that the second test is finished.
         self.send_message(&message).await;
         !matches!(message, McuMessage::Overfull)
-    }
-
-    /// Gets the next pair of setpoints.
-    ///
-    /// Returns [`None`] if there are no more pairs of setpoints to act on.
-    fn next_setpoint_pair(
-        &self,
-        setpoint_idx: &mut usize,
-        elapsed_since_start_micros: u32,
-    ) -> Option<(&Setpoint, &Setpoint)> {
-        loop {
-            #[allow(
-                clippy::arithmetic_side_effects,
-                reason = "Incrementing the index by 1 will never overflow because `self.setpoints.get(usize::MAX)` will always return [`None`] before that can happen"
-            )]
-            let next_setpoint_idx = *setpoint_idx + 1;
-            let current_setpoint = self.setpoints.get(next_setpoint_idx)?;
-            let previous_setpoint = self
-                .setpoints
-                .get(*setpoint_idx)
-                .unwrap_or_else(|| unreachable!("next_setpoint_idx > setpoint_idx"));
-            // Only act on setpoints that haven't passed.
-            if elapsed_since_start_micros <= current_setpoint.time {
-                return Some((previous_setpoint, current_setpoint));
-            }
-            *setpoint_idx = next_setpoint_idx;
-        }
-    }
-
-    /// Gets the next setpoint RPM.
-    ///
-    /// See [Wikipedia's explanation for linear approximation](https://en.wikipedia.org/wiki/Linear_interpolation#Linear_interpolation_as_an_approximation).
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "The program will not run for 36,558 years"
-    )]
-    fn next_setpoint_rpm(
-        previous_setpoint: &Setpoint,
-        current_setpoint: &Setpoint,
-        elapsed_since_start_micros: u32,
-    ) -> f32 {
-        let (setpoint, time) = (
-            f32::from(current_setpoint.rpm),
-            current_setpoint.time as f32,
-        );
-        let (previous_setpoint, previous_time) = (
-            f32::from(previous_setpoint.rpm),
-            previous_setpoint.time as f32,
-        );
-        let now = elapsed_since_start_micros as f32;
-        previous_setpoint.algebraic_add(
-            setpoint
-                .algebraic_sub(previous_setpoint)
-                .algebraic_div(time.algebraic_sub(previous_time))
-                .algebraic_mul(now.algebraic_sub(previous_time)),
-        )
     }
 
     /// Sends a message to the server.

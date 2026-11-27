@@ -2,15 +2,13 @@
 
 pub mod channel;
 
-use core::ops::Add;
-
 use crate::{
     gpio::{
         display::terminal::channel::{TerminalSender, TuiEvent},
         encoder::{ENCODER_STATE, EncoderState, plate_to_motor_revolutions},
         pwm::cubic_conversion,
     },
-    pid::Pid,
+    motor_control::pid::Pid,
     runners::LOOP_PERIOD,
 };
 use channel::{RunAt, RunnerReceiver, RunnerRequest};
@@ -22,7 +20,7 @@ use esp_hal::{
     peripherals::MCPWM0,
     time::{Duration, Instant},
 };
-use sc_messages::pwm::{DutyCycle, HALF_POWER_DUTY, STOP_DUTY};
+use libspincoater::pwm::{DutyCycle, HALF_POWER_DUTY, STOP_DUTY};
 
 /// The time between motor/time updates on the terminal.
 const LOG_PERIOD: Duration = Duration::from_millis(250);
@@ -115,7 +113,7 @@ impl Runner {
             };
             let negative_rpm_error = setpoint_rpm - current_rpm;
             let output = pi_controller.next_control_output(negative_rpm_error);
-            let duty_cycle = DutyCycle::from(setpoint_duty_cycle.add(output));
+            let duty_cycle = DutyCycle::from(setpoint_duty_cycle + output);
 
             // Limit to half of the max power to avoid tripping overcurrent protection
             self.pwm_pin.set_timestamp(duty_cycle.min(HALF_POWER_DUTY));

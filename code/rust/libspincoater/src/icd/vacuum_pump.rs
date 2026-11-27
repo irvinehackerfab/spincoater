@@ -1,3 +1,4 @@
+//! This module provides the vacuum pump control interface.
 use serde::{Deserialize, Serialize};
 
 /// All message types sent from the host PC to the MCU.

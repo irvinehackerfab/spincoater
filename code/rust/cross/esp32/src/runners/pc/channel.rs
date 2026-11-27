@@ -5,7 +5,7 @@ use embassy_sync::{
     mutex::Mutex,
     zerocopy_channel::{Channel, Receiver, Sender},
 };
-use sc_messages::{icd::McuMessage, motion_profile};
+use libspincoater::icd::{McuMessage, motion_profile};
 use static_cell::{ConstStaticCell, StaticCell};
 
 use crate::gpio::pwm::SETPOINT_LIST_LENGTH;

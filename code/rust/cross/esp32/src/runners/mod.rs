@@ -5,11 +5,7 @@ pub mod touchscreen;
 
 use crate::gpio::pwm::FREQUENCY;
 use embassy_time::Duration;
-
-/// The period as a usize.
-pub const LOOP_PERIOD_MILLIS_USIZE: usize = 20;
-/// The period as a u64.
-pub const LOOP_PERIOD_MILLIS_U64: u64 = LOOP_PERIOD_MILLIS_USIZE as u64;
+use libspincoater::LOOP_PERIOD_MILLIS_U64;
 
 /// The period that the main control loop runs at.
 pub const LOOP_PERIOD: Duration = Duration::from_millis(LOOP_PERIOD_MILLIS_U64);

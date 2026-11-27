@@ -7,13 +7,13 @@ use esp_hal::{
     gpio::Output,
     uart::{UartRx, UartTx},
 };
+use libspincoater::icd::{
+    self, HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage, motion_profile,
+    vacuum_pump,
+};
 use postcard::{
     accumulator::{CobsAccumulator, FeedResult},
     to_slice_cobs,
-};
-use sc_messages::{
-    icd::{self, HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage},
-    motion_profile, vacuum_pump,
 };
 use static_cell::ConstStaticCell;
 

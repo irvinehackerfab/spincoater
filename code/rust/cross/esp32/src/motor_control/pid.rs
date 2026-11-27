@@ -2,18 +2,7 @@
 //!
 //! Keep in mind that 1 duty cycle is approximately equal to 34 plate RPM.
 
-use crate::runners::LOOP_PERIOD_MILLIS_U64;
-
-/// The loop period in seconds.
-#[allow(clippy::cast_precision_loss, reason = "See proof below")]
-const LOOP_PERIOD_SECS: f32 = LOOP_PERIOD_MILLIS_U64 as f32 / 1000.;
-/// Proves that [`LOOP_PERIOD_MILLIS_U64`] fits in an [`f32`].
-#[allow(
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    clippy::cast_possible_truncation
-)]
-const _: () = assert!(LOOP_PERIOD_MILLIS_U64 as f32 as u64 == LOOP_PERIOD_MILLIS_U64);
+use libspincoater::state_space::LOOP_PERIOD_SECS;
 
 /// The proportional gain.
 ///

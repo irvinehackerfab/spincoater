@@ -38,7 +38,7 @@ use esp32::{
         server::{READ_ACCUMULATOR, READ_BUFFER, SEND_BUFFER, ServerRx, ServerTx, run_server_rx},
     },
 };
-use sc_messages::{icd::BAUD_RATE, pwm::STOP_DUTY};
+use libspincoater::{icd::BAUD_RATE, pwm::STOP_DUTY};
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>

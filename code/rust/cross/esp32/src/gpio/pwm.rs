@@ -4,8 +4,8 @@ use core::ops::{Div, Mul};
 
 use esp_hal::time::Rate;
 use heapless::Vec;
-use sc_messages::{
-    motion_profile::{MAX_SETPOINTS, Setpoint},
+use libspincoater::{
+    icd::motion_profile::{MAX_SETPOINTS, Setpoint},
     pwm::DutyCycle,
 };
 use static_cell::ConstStaticCell;
@@ -27,7 +27,7 @@ pub const FREQUENCY: Rate = Rate::from_hz(50);
 pub const PERIPHERAL_CLOCK_PRESCALER: u8 = 0;
 
 /// The value corresponding to __100% PWM period - 1.__
-/// (100% PWM period is [`sc_messages::PERIOD`].)
+/// (100% PWM period is [`libspincoater::PERIOD`].)
 /// We can configure this to whatever we like.
 ///
 /// Since we can only control the duty cycle with whole numbers,
@@ -41,7 +41,7 @@ pub const PERIPHERAL_CLOCK_PRESCALER: u8 = 0;
 /// resulting in a loss of PWM output accuracy.
 ///
 /// This is currently set to the highest possible value that also results in a whole-numbered `timer_prescaler`.
-pub const PERIOD: u16 = sc_messages::pwm::PERIOD - 1;
+pub const PERIOD: u16 = libspincoater::pwm::PERIOD - 1;
 
 pub const SETPOINT_LIST_LENGTH: usize = MAX_SETPOINTS + 1;
 

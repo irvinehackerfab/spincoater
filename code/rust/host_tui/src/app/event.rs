@@ -11,12 +11,12 @@ use color_eyre::{
     Result,
     eyre::{WrapErr, eyre},
 };
+use libspincoater::icd::{HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage};
 use postcard::{
     accumulator::{CobsAccumulator, FeedResult},
     to_slice_cobs,
 };
 use ratatui::crossterm::event::Event;
-use sc_messages::icd::{HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage};
 use serial2::SerialPort;
 use static_cell::ConstStaticCell;
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["host_tui", "sc_messages", "system_identification"]
+members = ["host_tui", "libspincoater", "simulator", "system_identification"]
 exclude = ["cross/*"]
 
 [workspace.package]

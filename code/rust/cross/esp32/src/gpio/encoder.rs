@@ -9,9 +9,9 @@ use embassy_executor::task;
 use esp_hal::{gpio::Input, time::Instant};
 use esp_sync::NonReentrantMutex;
 use heapless::Vec;
-use sc_messages::{MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
+use libspincoater::{LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
 
-use crate::runners::{LOOP_PERIOD_MILLIS_USIZE, MAX_RPM};
+use crate::runners::MAX_RPM;
 
 /// Provides global access to the encoder state.
 pub static ENCODER_STATE: NonReentrantMutex<EncoderState> =

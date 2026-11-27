@@ -1,8 +1,8 @@
+//! This module describes the motion profile and state logging interface.
+
 use core::cmp::Ordering;
 
 use serde::{Deserialize, Serialize};
-
-use crate::pwm::DutyCycle;
 
 /// The maximum allowed number of setpoints in a single motion profile.
 ///
@@ -89,14 +89,68 @@ pub struct State {
     pub setpoint_rpm: f32,
     /// The measured motor RPM.
     pub current_rpm: f32,
+    /// The state estimate motor RPM.
+    pub estimated_rpm: f32,
     /// Current RPM - setpoint RPM.
     pub rpm_error: f32,
     /// The computed motor angular acceleration in RPM per minute.
     pub angular_accel: f32,
     /// The current duty cycle being set to try and reach the setpoint.
-    pub duty_cycle: DutyCycle,
+    pub duty_cycle: f32,
     /// The time (in micros) since the motion profile started.
     // I would like to use `embassy_time::duration::Duration`,
     // but it doesn't impl Serialize.
     pub time: u32,
+}
+
+/// Linearly interpolates between two [`Setpoint`]s.
+///
+/// See [Wikipedia's explanation for linear approximation](https://en.wikipedia.org/wiki/Linear_interpolation#Linear_interpolation_as_an_approximation).
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "The program will not run for 36,558 years"
+)]
+#[must_use]
+pub fn next_setpoint_rpm(
+    previous_setpoint: &Setpoint,
+    current_setpoint: &Setpoint,
+    elapsed_since_start_micros: f32,
+) -> f32 {
+    let (setpoint, time) = (
+        f32::from(current_setpoint.rpm),
+        current_setpoint.time as f32,
+    );
+    let (previous_setpoint, previous_time) = (
+        f32::from(previous_setpoint.rpm),
+        previous_setpoint.time as f32,
+    );
+    let now = elapsed_since_start_micros;
+    previous_setpoint
+        + (setpoint - previous_setpoint) / (time - previous_time) * (now - previous_time)
+}
+
+/// Gets the next pair of setpoints.
+///
+/// Returns [`None`] if there are no more pairs of setpoints to act on.
+pub fn next_setpoint_pair<'a>(
+    setpoints: &'a [Setpoint],
+    setpoint_idx: &mut usize,
+    elapsed_since_start_micros: u32,
+) -> Option<(&'a Setpoint, &'a Setpoint)> {
+    loop {
+        #[allow(
+            clippy::arithmetic_side_effects,
+            reason = "Incrementing the index by 1 will never overflow because `self.setpoints.get(usize::MAX)` will always return [`None`] before that can happen"
+        )]
+        let next_setpoint_idx = *setpoint_idx + 1;
+        let current_setpoint = setpoints.get(next_setpoint_idx)?;
+        let previous_setpoint = setpoints
+            .get(*setpoint_idx)
+            .unwrap_or_else(|| unreachable!("next_setpoint_idx > setpoint_idx"));
+        // Only act on setpoints that haven't passed.
+        if elapsed_since_start_micros <= current_setpoint.time {
+            return Some((previous_setpoint, current_setpoint));
+        }
+        *setpoint_idx = next_setpoint_idx;
+    }
 }

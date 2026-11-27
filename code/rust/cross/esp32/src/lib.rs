@@ -10,7 +10,7 @@
 #![warn(clippy::large_stack_frames)]
 
 pub mod gpio;
-pub mod pid;
+pub mod motor_control;
 pub mod runners;
 
 use esp_hal::system::Stack;

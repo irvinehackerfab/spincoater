@@ -6,7 +6,7 @@ The guide for Rust programming on ESP32 can be found [here](https://docs.espress
 The crate was initially generated from [esp-generate](https://docs.espressif.com/projects/rust/book/getting-started/tooling/esp-generate.html).
 
 # Configuring your editor
-The [`editor_configurations`](editor_configurations) folder contains default configurations for various editors. To avoid conflicting with any configurations you may have, they have no effect until you move them out into the [esp32](./) folder and add a `.` to the front of the name.
+The [`editor_configurations`](editor_configurations) folder contains default configurations for various editors. To avoid conflicting with any configurations you may have, they have no effect until you move them out into [this](./) folder and add a `.` to the front of the name.
 
 # Pin Layout
 All of the ESP32 DevKitC's pins can be found [here](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html#header-block).
@@ -77,7 +77,7 @@ This program lets you run the spincoater by sending commands to it from a PC. It
 - Enables UART communication over the pins:
   - TX: **1 (TX)**
   - RX: **3 (RX)**
-  - Programs must open a serial port and use the protocol defined in `sc_messages` (in the workspace above this one) to successfully communicate with the MCU.
+  - Programs must open a serial port and use the protocol defined in `spincoater` (in the workspace above this one) to successfully communicate with the MCU.
 - Initializes PWM on pin **26**
   - Starts with a constant duty cycle of 7.5% at a frequency of 50hz.
 - Records hall effect sensor input on pin **27**

@@ -3,8 +3,6 @@ pub mod event;
 pub mod state;
 pub mod ui;
 
-use std::fs::{DirBuilder, OpenOptions};
-use std::io::{self};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::{env, fs::File};
@@ -13,33 +11,29 @@ use crate::app::event::{
     TuiEvent, spawn_crossterm_thread, spawn_heartbeat_thread, spawn_rx_thread, spawn_tx_thread,
 };
 use crate::app::state::{MotionProfileSetpoint, MotionProfileState};
-use chrono::Local;
 use color_eyre::eyre::{Context, bail};
 use color_eyre::{Result, eyre::OptionExt};
-use csv::{StringRecord, Writer, WriterBuilder};
+use csv::{StringRecord, Writer};
+use libspincoater::{
+    host::{MOTOR_DATA_SUB_DIR, open_log_file},
+    icd::{
+        HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage,
+        motion_profile::{self, Setpoint},
+        vacuum_pump,
+    },
+};
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers},
     widgets::ListState,
 };
+use rfd::FileDialog;
 use ringbuffer::{AllocRingBuffer, RingBuffer};
-use sc_messages::icd::{HostMessage, MAX_HOST_MESSAGE_SIZE, MAX_MCU_MESSAGE_SIZE, McuMessage};
-use sc_messages::motion_profile::{self, Setpoint};
-use sc_messages::vacuum_pump::{self};
 use serial2::SerialPort;
 use static_cell::StaticCell;
 
 /// The maximum number of MCU logs kept in the TUI at a time.
 pub const MCU_LOG_CAPACITY: usize = 128;
-
-/// The directory for log files.
-pub const LOG_DIR: &str = "logs";
-
-/// The subdirectory for motor data files.
-pub const MOTOR_DATA_SUB_DIR: &str = "motor_data";
-
-/// The subdirectory for touchscreen data files.
-pub const TOUCHSCREEN_DATA_SUB_DIR: &str = "touchscreen_data";
 
 /// The static cell for the serial port.
 pub static SERIAL_PORT: StaticCell<SerialPort> = StaticCell::new();
@@ -99,41 +93,6 @@ impl App {
             mcu_logs: AllocRingBuffer::new(MCU_LOG_CAPACITY),
             motor_data_file: None,
         })
-    }
-
-    /// Opens a log file.
-    fn open_log_file(sub_dir: &str) -> Result<Writer<File>> {
-        let mut dir = env::current_dir()?;
-        dir.push(LOG_DIR);
-        dir.push(sub_dir);
-
-        DirBuilder::new().recursive(true).create(dir.clone())?;
-        let date = Local::now().date_naive().to_string();
-        dir.push(format!("{date}.csv"));
-        // If the file already exists, we need to make a new one.
-        let mut open_options = OpenOptions::new();
-        open_options.read(true).append(true).create_new(true);
-        let file = match open_options.open(dir.clone()) {
-            Ok(file) => file,
-            Err(err) => match err.kind() {
-                io::ErrorKind::AlreadyExists => {
-                    let mut i = 1;
-                    loop {
-                        dir.set_file_name(format!("{date}_({i}).csv"));
-                        match open_options.open(dir.clone()) {
-                            Ok(file) => break file,
-                            Err(err) => match err.kind() {
-                                io::ErrorKind::AlreadyExists => i += 1,
-                                _ => return Err(err.into()),
-                            },
-                        }
-                    }
-                }
-                _ => return Err(err.into()),
-            },
-        };
-        let writer = WriterBuilder::new().from_writer(file);
-        Ok(writer)
     }
 
     /// Runs the application.
@@ -200,7 +159,7 @@ impl App {
             {
                 // Create a prompt for setting the duty cycle.
                 0 if self.mcu_state.is_none() => {
-                    let path = rfd::FileDialog::new()
+                    let path = FileDialog::new()
                         .add_filter("CSV", &["csv"])
                         .set_directory(env::current_dir().wrap_err("Failed to get current dir")?)
                         .set_title("Please choose a motion profile CSV file.")
@@ -220,7 +179,7 @@ impl App {
                 // Start the motion profile.
                 2 if self.mcu_state.is_none() => {
                     self.motor_data_file = Some(
-                        Self::open_log_file(MOTOR_DATA_SUB_DIR)
+                        open_log_file(MOTOR_DATA_SUB_DIR, false)
                             .wrap_err("Failed to open log file")?,
                     );
                     self.to_mcu
@@ -231,14 +190,14 @@ impl App {
                 }
                 // Get a single setpoint to run the spincoater at.
                 3 if self.mcu_state.is_none() => {
-                    let path = rfd::FileDialog::new()
+                    let path = FileDialog::new()
                         .add_filter("CSV", &["csv"])
                         .set_directory(env::current_dir().wrap_err("Failed to get current dir")?)
                         .set_title("Please choose a CSV file with a single setpoint.")
                         .pick_file();
                     if let Some(path) = path {
                         self.motor_data_file = Some(
-                            Self::open_log_file(MOTOR_DATA_SUB_DIR)
+                            open_log_file(MOTOR_DATA_SUB_DIR, false)
                                 .wrap_err("Failed to open log file")?,
                         );
                         self.send_single_setpoint(path)
@@ -248,7 +207,7 @@ impl App {
                 // Run system identification.
                 4 => {
                     self.motor_data_file = Some(
-                        Self::open_log_file(MOTOR_DATA_SUB_DIR)
+                        open_log_file(MOTOR_DATA_SUB_DIR, false)
                             .wrap_err("Failed to open log file")?,
                     );
                     self.to_mcu
@@ -291,7 +250,7 @@ impl App {
                     let writer = if let Some(writer) = &mut self.motor_data_file {
                         writer
                     } else {
-                        let writer = Self::open_log_file(MOTOR_DATA_SUB_DIR)?;
+                        let writer = open_log_file(MOTOR_DATA_SUB_DIR, false)?;
                         self.motor_data_file.insert(writer)
                     };
                     writer
