@@ -1,0 +1,22 @@
+{
+  "$declared": {
+    "flake-utils": "github:numtide/flake-utils",
+    "nixpkgs": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+  },
+  "flake-utils": {
+    "type": "github",
+    "owner": "numtide",
+    "repo": "flake-utils",
+    "rev": "cd489559845d81f673a12885576016c65cbe9363",
+    "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
+    "lastModified": 1794427683,
+    "public": true
+  },
+  "nixpkgs": {
+    "type": "tarball",
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1132004.89db5ee865db/nixexprs.tar.zst?lastModified=1795866654&rev=89db5ee865dba0736efc680a51a726e7fb4152d7",
+    "rev": "89db5ee865dba0736efc680a51a726e7fb4152d7",
+    "narHash": "sha256-MtOKk3RuzfYY5WV9bhDbo2T0AtAnJYn7jMwoTmm6zig=",
+    "lastModified": 1795866654
+  }
+}

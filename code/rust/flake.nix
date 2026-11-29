@@ -1,25 +1,19 @@
 {
   description = "A dev shell for Rust development";
 
-  inputs = {
-    nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
-    rust-overlay.url = "github:oxalica/rust-overlay";
-    flake-utils.url = "github:numtide/flake-utils";
-  };
-
   outputs =
     {
       self,
-      nixpkgs,
-      rust-overlay,
-      flake-utils,
       ...
-    }:
-    flake-utils.lib.eachDefaultSystem (
+    }@args:
+    let
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+      overlays = [ (import inputs.rust-overlay) ];
+    in
+    inputs.flake-utils.lib.eachDefaultSystem (
       system:
       let
-        overlays = [ (import rust-overlay) ];
-        pkgs = import nixpkgs {
+        pkgs = import inputs.nixpkgs {
           inherit system overlays;
         };
         custom-rust-bin = pkgs.rust-bin.stable."1.98.1".default.override {
@@ -29,7 +23,7 @@
             "rust-analyzer"
           ];
         };
-        mingPkgs = pkgs.pkgsCross.mingwW64;
+        mingPkgs = pkgs.pkgsCross.mingw-msvcrt-x86_64;
       in
       {
         devShells.default = pkgs.mkShell {

@@ -1,21 +1,15 @@
 {
-  description = "ESP32* Rust dev shell";
-
-  inputs = {
-    nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
-    flake-utils.url = "github:numtide/flake-utils";
-  };
+  description = "ESP32 Rust dev shell";
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      flake-utils,
-    }:
-    flake-utils.lib.eachDefaultSystem (
+    { self, ... }@args:
+    let
+      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
+    in
+    inputs.flake-utils.lib.eachDefaultSystem (
       system:
       let
-        pkgs = import nixpkgs { inherit system; };
+        pkgs = import inputs.nixpkgs { inherit system; };
         rust-version = "1.98.1.0";
         suffix =
           {
