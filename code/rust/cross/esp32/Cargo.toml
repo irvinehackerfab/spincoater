@@ -73,7 +73,7 @@ embassy-sync = { version = "0.8.0", features = ["defmt"] }
 embassy-time = { version = "0.5.1", features = ["defmt"] }
 
 heapless = { version = "0.9.4", features = ["defmt"] }
-postcard = { version = "1.2.0", features = ["defmt"] }
+postcard = { version = "1.2.0", features = ["defmt", "experimental-derive"] }
 serde = { version = "1.0.229", default-features = false, features = ["derive"] }
 static_cell = "2.1.1"
 

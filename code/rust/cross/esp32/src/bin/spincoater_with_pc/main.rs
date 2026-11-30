@@ -7,7 +7,7 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
-use defmt::info;
+use defmt::{flush, info};
 use embassy_executor::Spawner;
 use embassy_sync::zerocopy_channel::Channel;
 use embassy_time::Timer;
@@ -17,7 +17,7 @@ use esp_hal::{
     gpio::{DriveStrength, Event, Input, InputConfig, Io, Level, Output, OutputConfig, Pull},
     mcpwm::{McPwm, PeripheralClockConfig, operator::PwmPinConfig, timer::PwmWorkingMode},
     timer::timg::TimerGroup,
-    uart::{DataBits, Parity, StopBits, Uart},
+    uart::{self, AtCmdConfig, DataBits, Parity, RxConfig, StopBits, Uart},
 };
 use esp_println as _;
 use esp32::{
@@ -36,7 +36,11 @@ use esp32::{
         server::{READ_ACCUMULATOR, READ_BUFFER, SEND_BUFFER, ServerRx, ServerTx, run_server_rx},
     },
 };
-use libspincoater::{icd::BAUD_RATE, pwm::STOP_DUTY};
+use libspincoater::{
+    icd::{BAUD_RATE, McuMessage},
+    pwm::STOP_DUTY,
+};
+use postcard::experimental::max_size::MaxSize;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
@@ -138,14 +142,22 @@ async fn main(spawner: Spawner) -> ! {
     let setpoints = SETPOINTS.take();
 
     // Setup UART
-    let config = esp_hal::uart::Config::default()
+    let rx_config = RxConfig::default()
+        // POSTCARD_MAX_SIZE is less than what COBS actually serializes to,
+        // but it's still a useful estimate that helps the internal implementation of `UartRx::read_async`.
+        .with_fifo_full_threshold(McuMessage::POSTCARD_MAX_SIZE.try_into().unwrap_or(u16::MAX));
+    let config = uart::Config::default()
         .with_baudrate(BAUD_RATE)
         .with_parity(Parity::None)
         .with_data_bits(DataBits::_8)
-        .with_stop_bits(StopBits::_1);
+        .with_stop_bits(StopBits::_1)
+        .with_rx(rx_config);
     let mut uart = Uart::new(peripherals.UART1, config)
         .expect("Failed to initialize UART")
         .into_async();
+    // Telling UartRx what the last byte is guaranteed to be
+    // also helps the internal implementation of `UartRx::read_async`.
+    uart.set_at_cmd(AtCmdConfig::default().with_cmd_char(0));
     // Select pins based on the cargo feature
     cfg_select! {
         feature = "uart_over_adapter" => {
@@ -156,6 +168,8 @@ async fn main(spawner: Spawner) -> ! {
         _ => {
             info!("Taking control of the UART port. Please close RTT and open the host PC program.");
             // We have to wait for the print statement to arrive at `espflash`'s RTT monitor before taking control.
+            flush();
+            // Flush doesn't work with `esp-println` so we also have to wait.
             Timer::after_millis(100).await;
             uart = uart
                 .with_tx(peripherals.GPIO1)

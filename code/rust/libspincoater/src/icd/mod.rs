@@ -13,6 +13,7 @@
 pub mod motion_profile;
 pub mod vacuum_pump;
 
+use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -33,7 +34,7 @@ pub const MAX_MCU_MESSAGE_SIZE: usize = 64;
 pub const MAX_HOST_MESSAGE_SIZE: usize = MAX_MCU_MESSAGE_SIZE;
 
 /// All message types sent from the MCU to the host PC.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, MaxSize)]
 pub enum McuMessage {
     MotionProfile(motion_profile::McuMessage),
     /// The MCU is responding to [`HostMessage::Heartbeat`].
@@ -43,7 +44,7 @@ pub enum McuMessage {
 }
 
 /// All possible MCU errors.
-#[derive(Debug, Clone, Serialize, Deserialize, Error)]
+#[derive(Debug, Clone, Serialize, Deserialize, Error, MaxSize)]
 pub enum Error {
     #[error("spincoater failed to read a HostMessage")]
     UartReadFailed,

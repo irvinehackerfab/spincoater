@@ -2,6 +2,7 @@
 
 use core::cmp::Ordering;
 
+use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
 
 /// The maximum allowed number of setpoints in a single motion profile.
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_SETPOINTS: usize = 127;
 
 /// All message types sent from the MCU to the host PC.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, MaxSize)]
 pub enum McuMessage {
     /// The MCU has state to report.
     ///
@@ -83,7 +84,7 @@ impl PartialOrd for Setpoint {
 }
 
 /// The current state of the motion profile.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, MaxSize)]
 pub struct State {
     /// The setpoint motor RPM.
     pub setpoint_rpm: f32,
