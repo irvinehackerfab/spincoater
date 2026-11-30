@@ -14,18 +14,16 @@ use embassy_time::Timer;
 use esp_backtrace as _;
 use esp_hal::{
     clock::CpuClock,
-    gpio::{DriveStrength, Input, InputConfig, Level, Output, OutputConfig, Pull},
-    interrupt::Priority,
+    gpio::{DriveStrength, Event, Input, InputConfig, Io, Level, Output, OutputConfig, Pull},
     mcpwm::{McPwm, PeripheralClockConfig, operator::PwmPinConfig, timer::PwmWorkingMode},
     timer::timg::TimerGroup,
     uart::{DataBits, Parity, StopBits, Uart},
 };
 use esp_println as _;
-use esp_rtos::embassy::InterruptExecutor;
 use esp32::{
-    SECOND_CORE_INTERRUPT_EXECUTOR, SECOND_CORE_STACK,
+    SECOND_CORE_STACK,
     gpio::{
-        encoder::detect_motor_revolutions,
+        encoder::{ENCODER_STATE, detect_motor_revolutions},
         pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER, SETPOINTS},
     },
     runners::pc::{
@@ -84,25 +82,29 @@ async fn main(spawner: Spawner) -> ! {
         OutputConfig::default().with_drive_strength(DriveStrength::_20mA),
     );
 
-    // Initialize encoder pin
-    let encoder = Input::new(
-        peripherals.GPIO27,
-        InputConfig::default().with_pull(Pull::None),
-    );
-
     // Run the encoder task/ISR on the second core so it doesn't block the program.
     esp_rtos::start_second_core(
         peripherals.CPU_CTRL,
         peripherals.FROM_CPU_INTR1,
         SECOND_CORE_STACK.take(),
         move || {
-            let executor = SECOND_CORE_INTERRUPT_EXECUTOR
-                .init_with(|| InterruptExecutor::new(peripherals.FROM_CPU_INTR2));
-            let spawner = executor.start(Priority::Priority3);
-            spawner.spawn(
-                detect_motor_revolutions(encoder)
-                    .unwrap_or_else(|_| unreachable!("The encoder task is not running")),
+            // Required for using handling encoder edges in an interrupt handler
+            let mut io = Io::new(peripherals.IO_MUX);
+            io.set_interrupt_handler(detect_motor_revolutions);
+
+            // Initialize encoder pin
+            let mut encoder = Input::new(
+                peripherals.GPIO27,
+                InputConfig::default().with_pull(Pull::None),
             );
+
+            // Get access to the encoder state used by `detect_motor_revolutions`
+            ENCODER_STATE.with(|state| {
+                // Start listening for encoder edges
+                encoder.listen(Event::RisingEdge);
+                // Place the pin in the encoder state
+                state.set_pin(encoder);
+            });
         },
     );
 

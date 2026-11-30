@@ -14,7 +14,7 @@ pub mod motor_control;
 pub mod runners;
 
 use esp_hal::system::Stack;
-use esp_rtos::embassy::{Executor, InterruptExecutor};
+use esp_rtos::embassy::Executor;
 use static_cell::{ConstStaticCell, StaticCell};
 
 /// The stack of the second core.
@@ -22,6 +22,3 @@ pub static SECOND_CORE_STACK: ConstStaticCell<Stack<8192>> = ConstStaticCell::ne
 
 /// The executor for the second core.
 pub static SECOND_CORE_EXECUTOR: StaticCell<Executor> = StaticCell::new();
-
-/// The interrupt executor for the second core.
-pub static SECOND_CORE_INTERRUPT_EXECUTOR: StaticCell<InterruptExecutor<2>> = StaticCell::new();

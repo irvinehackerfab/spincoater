@@ -5,8 +5,7 @@
 //!     = 30,000,000 revolution μs / (`time_since_last_interrupt` μs) min
 //! Final units: motor revolutions per minute
 
-use embassy_executor::task;
-use esp_hal::{gpio::Input, time::Instant};
+use esp_hal::{gpio::Input, handler, interrupt::Priority, time::Instant};
 use esp_sync::NonReentrantMutex;
 use heapless::Vec;
 use libspincoater::{LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
@@ -35,6 +34,10 @@ pub const BUFFER_LENGTH: usize =
 /// Data that is used by the encoder interrupt.
 #[derive(Debug)]
 pub struct EncoderState {
+    /// Holds the encoder pin.
+    ///
+    /// [`detect_motor_revolutions`] will not work until this is [`Some`].
+    encoder: Option<Input<'static>>,
     /// The buffer that stores all interrupt times between runner loop iterations.
     ///
     /// Must always have at least one element.
@@ -48,9 +51,15 @@ impl EncoderState {
     #[must_use]
     pub const fn new() -> Self {
         Self {
+            encoder: None,
             time_buffer: Vec::from_array([Instant::EPOCH]),
             overfull: false,
         }
+    }
+
+    /// Places the pin in the encoder state.
+    pub const fn set_pin(&mut self, encoder: Input<'static>) {
+        self.encoder = Some(encoder);
     }
 
     /// Appends an item to the back of the buffer.
@@ -207,18 +216,23 @@ pub fn motor_to_plate_revolutions(rpm: f32) -> f32 {
     rpm.algebraic_mul(const { PLATE_REVOLUTIONS as f32 / MOTOR_REVOLUTIONS as f32 })
 }
 
-/// The task for detecting motor revolutions.
-#[task]
-pub async fn detect_motor_revolutions(mut encoder: Input<'static>) -> ! {
-    loop {
-        encoder.wait_for_rising_edge().await;
-        // Get the time immediately, before the mutex busy-waits.
-        // This prevents the runner from messing with RPM calculation by accessing the mutex.
-        let now = Instant::now();
-        // Write the time value so that the runner can calculate angular velocity and acceleration later.
-        // The buffer is large enough that it should never fill up.
-        ENCODER_STATE.with(|buffer| {
-            buffer.push(now);
-        });
-    }
+/// The interrupt handler for detecting motor revolutions.
+///
+/// Using an interrupt handler allows us to detect rising edges with minimal latency.
+#[handler(priority = Priority::Priority3)]
+pub fn detect_motor_revolutions() {
+    // Get the time immediately, before the mutex busy-waits.
+    // This prevents the runner from messing with RPM calculation by accessing the mutex.
+    let now = Instant::now();
+    // Check for the encoder interrupt
+    ENCODER_STATE.with(|state| {
+        if let Some(encoder) = &mut state.encoder
+            && encoder.is_interrupt_set()
+        {
+            // We need to clear the interrupt or else it will fire infinitely.
+            encoder.clear_interrupt();
+
+            state.push(now);
+        }
+    });
 }

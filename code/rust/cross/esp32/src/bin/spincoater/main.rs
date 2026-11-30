@@ -17,23 +17,22 @@ use esp_hal::{
     clock::CpuClock,
     delay::Delay,
     dma_rx_buffer, dma_tx_buffer,
-    gpio::{DriveStrength, Input, InputConfig, Level, Output, OutputConfig, Pull},
-    interrupt::Priority,
+    gpio::{DriveStrength, Event, Input, InputConfig, Io, Level, Output, OutputConfig, Pull},
     mcpwm::{McPwm, PeripheralClockConfig, operator::PwmPinConfig, timer::PwmWorkingMode},
     spi::master::{Config, Spi, SpiDma},
     timer::timg::TimerGroup,
 };
 use esp_println as _;
-use esp_rtos::embassy::{Executor, InterruptExecutor};
+use esp_rtos::embassy::Executor;
 use esp32::{
-    SECOND_CORE_EXECUTOR, SECOND_CORE_INTERRUPT_EXECUTOR, SECOND_CORE_STACK,
+    SECOND_CORE_EXECUTOR, SECOND_CORE_STACK,
     gpio::{
         display::{
             DISPLAY, ORIENTATION, SPI, SPI_BUFFER, SPI_BUFFER_SIZE, SPI_CLOCK_RATE, SPI_MODE,
             terminal::{TERMINAL, TerminalState, channel::TERMINAL_CHANNEL, update_terminal},
             touchscreen::{Touchscreen, XPT_BUFFER, run_touchscreen},
         },
-        encoder::detect_motor_revolutions,
+        encoder::{ENCODER_STATE, detect_motor_revolutions},
         pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER},
     },
     runners::touchscreen::{Runner, channel::RUNNER_CHANNEL},
@@ -87,12 +86,6 @@ async fn main(spawner: Spawner) -> ! {
         OutputConfig::default().with_drive_strength(DriveStrength::_20mA),
     );
 
-    // Initialize encoder pin
-    let encoder = Input::new(
-        peripherals.GPIO27,
-        InputConfig::default().with_pull(Pull::None),
-    );
-
     // Initialize PWM
     let clock_cfg = PeripheralClockConfig::with_prescaler(PERIPHERAL_CLOCK_PRESCALER);
     let mut mcpwm = McPwm::new(peripherals.MCPWM0, clock_cfg);
@@ -131,14 +124,24 @@ async fn main(spawner: Spawner) -> ! {
         peripherals.FROM_CPU_INTR1,
         SECOND_CORE_STACK.take(),
         move || {
-            // Run encoder interrupts on a high priority executor
-            let executor = SECOND_CORE_INTERRUPT_EXECUTOR
-                .init_with(|| InterruptExecutor::new(peripherals.FROM_CPU_INTR2));
-            let spawner_2 = executor.start(Priority::Priority3);
-            spawner_2.spawn(
-                detect_motor_revolutions(encoder)
-                    .unwrap_or_else(|_| unreachable!("The encoder task is not running")),
+            // Required for using handling encoder edges in an interrupt handler
+            let mut io = Io::new(peripherals.IO_MUX);
+            io.set_interrupt_handler(detect_motor_revolutions);
+
+            // Initialize encoder pin
+            let mut encoder = Input::new(
+                peripherals.GPIO27,
+                InputConfig::default().with_pull(Pull::None),
             );
+
+            // Get access to the encoder state used by `detect_motor_revolutions`
+            ENCODER_STATE.with(|state| {
+                // Start listening for encoder edges
+                encoder.listen(Event::RisingEdge);
+                // Place the pin in the encoder state
+                state.set_pin(encoder);
+            });
+
             // Run SPI devices on a low priority executor.
             // We use a regular executor so that SPI can use [`RefCellDevice`]s.
             // The latency of the executor does not matter nearly as much for SPI.
