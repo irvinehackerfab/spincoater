@@ -59,7 +59,7 @@ nixpkgs = "nixpkgs"
 #                   asset that isn't a release download
 [inputs]
 [inputs.nixpkgs]
-url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz"
 
 [inputs.flake-utils]
 url = "github:numtide/flake-utils"

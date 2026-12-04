@@ -1,22 +1,37 @@
 {
   "$declared": {
-    "flake-utils": "github:numtide/flake-utils",
-    "nixpkgs": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+    "flake-parts": "github:hercules-ci/flake-parts",
+    "nixpkgs": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz"
   },
-  "flake-utils": {
+  "flake-parts": {
     "type": "github",
-    "owner": "numtide",
-    "repo": "flake-utils",
-    "rev": "cd489559845d81f673a12885576016c65cbe9363",
-    "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
-    "lastModified": 1794427683,
-    "public": true
+    "owner": "hercules-ci",
+    "repo": "flake-parts",
+    "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+    "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
+    "lastModified": 1796169493,
+    "public": true,
+    "patched": {
+      "path": "/nix/store/bf3li3kz3dad7hzchp1jryv9n2kz7ggm-source",
+      "narHash": "sha256-CRYsDOLy4fTEvfZ9d7uSceGL61QmuGzhZjQ/UveBrL8=",
+      "lastModified": 1796169493,
+      "patches": [
+        {
+          "source": "https://github.com/hercules-ci/flake-parts/pull/357",
+          "url": "https://github.com/hercules-ci/flake-parts/pull/357",
+          "file": "patches/flake-parts/pr-357.patch",
+          "sha256": "c4b64f59f41ac4dfc9d2a2350a0b2330819ee3a8b5105670108ec1d328ba986f",
+          "head": "123840d2e75d0ad6012365b145ec9cf507622f6a"
+        }
+      ],
+      "diff": "58abeda79c252b1cef78295208730a3c39b051265b8bcd8fed8d549b2297bb77"
+    }
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1132004.89db5ee865db/nixexprs.tar.zst?lastModified=1795866654&rev=89db5ee865dba0736efc680a51a726e7fb4152d7",
-    "rev": "89db5ee865dba0736efc680a51a726e7fb4152d7",
-    "narHash": "sha256-MtOKk3RuzfYY5WV9bhDbo2T0AtAnJYn7jMwoTmm6zig=",
-    "lastModified": 1795866654
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1133810.478c8314389e/nixexprs.tar.xz?lastModified=1796090349&rev=478c8314389ef60a6286b825d8ab363ab62f73bd",
+    "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
+    "narHash": "sha256-Nk+eBvdls+yiU9jMbA5oNgWcqnMhd3heBx+e1hha4UI=",
+    "lastModified": 1796090349
   }
 }

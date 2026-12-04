@@ -59,7 +59,9 @@ nixpkgs = "nixpkgs"
 #                   asset that isn't a release download
 [inputs]
 [inputs.nixpkgs]
-url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz"
 
-[inputs.flake-utils]
-url = "github:numtide/flake-utils"
+[inputs.flake-parts]
+url = "github:hercules-ci/flake-parts"
+# Patch to make flake-parts work with tack
+patches = ["https://github.com/hercules-ci/flake-parts/pull/357"]

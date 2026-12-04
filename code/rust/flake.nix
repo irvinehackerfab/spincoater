@@ -1,18 +1,12 @@
 {
   description = "A dev shell for Rust development";
 
-  outputs =
-    {
-      self,
-      ...
-    }@args:
-    let
-      inputs = (import ./.tack) { overrides = args.tackOverrides or { }; };
-      overlays = [ (import inputs.rust-overlay) ];
-    in
+  outputs = {self, ...} @ args: let
+    inputs = (import ./.tack) {overrides = args.tackOverrides or {};};
+    overlays = [(import inputs.rust-overlay)];
+  in
     inputs.flake-utils.lib.eachDefaultSystem (
-      system:
-      let
+      system: let
         pkgs = import inputs.nixpkgs {
           inherit system overlays;
         };
@@ -23,9 +17,7 @@
             "rust-analyzer"
           ];
         };
-        mingPkgs = pkgs.pkgsCross.mingw-msvcrt-x86_64;
-      in
-      {
+      in {
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             custom-rust-bin
@@ -44,7 +36,7 @@
             pkgs.dbus
           ];
         };
-        packages.host_tui_windows = mingPkgs.rustPlatform.buildRustPackage {
+        packages.host_tui_windows = pkgs.pkgsCross.mingw-msvcrt-x86_64.rustPlatform.buildRustPackage {
           pname = "host_tui_windows";
           version = "0.1.0";
           src = ./.;
