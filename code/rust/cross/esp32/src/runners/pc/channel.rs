@@ -8,7 +8,7 @@ use embassy_sync::{
 use libspincoater::icd::{McuMessage, motion_profile};
 use static_cell::{ConstStaticCell, StaticCell};
 
-use crate::gpio::pwm::SETPOINT_LIST_LENGTH;
+use crate::runners::SETPOINT_LIST_LENGTH;
 
 /// The buffer used by [`REQUEST_CHANNEL`].
 pub static REQUEST_BUFFER: ConstStaticCell<[motion_profile::HostMessage; SETPOINT_LIST_LENGTH]> =

@@ -4,13 +4,10 @@ pub mod channel;
 pub mod server;
 
 use crate::{
-    gpio::{
-        encoder::{Differentiator, ENCODER_STATE, EncoderState},
-        pwm::{SETPOINT_LIST_LENGTH, cubic_conversion},
-    },
-    motor_control::pid::Pid,
+    gpio::encoder::{Differentiator, ENCODER_STATE, EncoderState},
+    motor_control::{cubic_conversion, pid::Pid},
     runners::{
-        LOOP_PERIOD, MAX_RPM,
+        LOOP_PERIOD, MAX_RPM, SETPOINT_LIST_LENGTH,
         pc::channel::{ResponseSenderMutex, RunnerRequestReceiver},
     },
 };

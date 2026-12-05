@@ -8,17 +8,17 @@ use std::{collections::VecDeque, path::PathBuf};
 use clap::Parser;
 use color_eyre::eyre::{OptionExt, Result};
 use csv::{Reader, StringRecord};
-use host_tui::app::state::MotionProfileState;
+use host_tui::app::state::{MotionProfileSetpoint, MotionProfileState};
 use libspincoater::{
     MOTOR_TO_PLATE_CONVERSION_F32, PLATE_TO_MOTOR_CONVERSION_F32,
     host::{MOTOR_DATA_SUB_DIR, open_log_file},
     icd::motion_profile::{Setpoint, next_setpoint_pair, next_setpoint_rpm},
-    pwm::{DutyCycle, MAX_POWER_DUTY, STOP_DUTY},
-    state_space::{
-        INPUT_COEFFICIENT, LOOP_PERIOD_MINUTES, LinearSystem, LinearSystemLoop, MAX_ALLOWED_INPUT,
-        MAX_DESIRED_INPUT, MAX_ERROR_TOLERANCE, MEASUREMENT_STD_DEVS, MIN_REQUIRED_INPUT,
-        STATE_STD_DEVS, SYSTEM_COEFFICIENT,
+    motor_control::{
+        INPUT_COEFFICIENT, LOOP_PERIOD_MINUTES, LinearSystem, MAX_ALLOWED_INPUT, MAX_DESIRED_INPUT,
+        MAX_ERROR_TOLERANCE, MEASUREMENT_DELAY_MINUTES, MEASUREMENT_STD_DEVS, MIN_REQUIRED_INPUT,
+        STATE_STD_DEVS, SYSTEM_COEFFICIENT, SystemLoop,
     },
+    pwm::{DutyCycle, MAX_POWER_DUTY, STOP_DUTY},
 };
 use serde::{Deserialize, Serialize};
 
@@ -41,30 +41,19 @@ pub struct Args {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    // Print the system loop computed values.
     let system = LinearSystem::from_ols(SYSTEM_COEFFICIENT, INPUT_COEFFICIENT);
-    let mut system_loop = LinearSystemLoop::from_system(
+    let mut system_loop = SystemLoop::from_system(
         &system,
         (STATE_STD_DEVS, MEASUREMENT_STD_DEVS),
         (MAX_ERROR_TOLERANCE, MAX_DESIRED_INPUT),
         MIN_REQUIRED_INPUT,
         MAX_ALLOWED_INPUT,
         LOOP_PERIOD_MINUTES,
+        Some(MEASUREMENT_DELAY_MINUTES),
     );
-    // let mut system_loop = LinearSystemLoop::from_parts(
-    //     KalmanFilter::from_precomputed(
-    //         DISCRETE_A,
-    //         DISCRETE_B,
-    //         DISCRETE_Q,
-    //         DISCRETE_R,
-    //         LinearSystem::C,
-    //         LinearSystem::D,
-    //         INITIAL_P,
-    //     ),
-    //     LinearQuadraticRegulator::from_precomputed(GAIN),
-    //     LinearSystemInversionFeedforward::from_precomputed(DISCRETE_A, DISCRETE_B),
-    //     MAX_ALLOWED_INPUT,
-    // );
     dbg!(&system_loop);
+
     let Some(path) = args.motion_profile_path else {
         return Ok(());
     };
@@ -86,9 +75,9 @@ fn main() -> Result<()> {
     system_loop.reset(0., false);
 
     if args.constant_rpm {
-        let mut setpoints = motion_profile_file.into_deserialize::<Setpoint>();
+        let mut setpoints = motion_profile_file.into_deserialize::<MotionProfileSetpoint>();
         let setpoint = setpoints.next().ok_or_eyre("Motion profile was empty")??;
-        let setpoint_rpm = f32::from(setpoint.rpm) * PLATE_TO_MOTOR_CONVERSION_F32;
+        let setpoint_rpm = setpoint.rpm * PLATE_TO_MOTOR_CONVERSION_F32;
         system_loop.set_next_r(setpoint_rpm);
 
         while let Some(measurement) = measurements.pop_front() {
@@ -99,7 +88,7 @@ fn main() -> Result<()> {
             system_loop.predict();
             // We add `STOP_DUTY` to re-center the duty cycles.
             let next_duty_cycle = system_loop.control_input() + f32::from(STOP_DUTY);
-            let state_estimate = system_loop.x_hat();
+            let state_estimate = system_loop.state_estimate();
             let state = State::new(
                 setpoint_rpm,
                 state_estimate,
@@ -114,8 +103,8 @@ fn main() -> Result<()> {
         let mut setpoints = Vec::new();
         let mut setpoint_idx = 0;
         while motion_profile_file.read_record(&mut record)? {
-            let setpoint: Setpoint = record.deserialize(None)?;
-            setpoints.push(setpoint);
+            let setpoint: MotionProfileSetpoint = record.deserialize(None)?;
+            setpoints.push(Setpoint::from(setpoint));
         }
 
         while let Some((previous_setpoint, current_setpoint)) =
@@ -135,7 +124,7 @@ fn main() -> Result<()> {
             system_loop.predict();
             // We add `STOP_DUTY` to re-center the duty cycles.
             let next_duty_cycle = system_loop.control_input() + f32::from(STOP_DUTY);
-            let state_estimate = system_loop.x_hat();
+            let state_estimate = system_loop.state_estimate();
             let state = State::new(
                 setpoint_rpm,
                 state_estimate,
@@ -166,6 +155,10 @@ pub struct State {
     pub current_rpm: f32,
     /// The measured plate RPM.
     pub current_plate_rpm: f32,
+    /// Simulated motor RPM - setpoint motor RPM.
+    pub simulated_error: f32,
+    /// Simulated plate RPM - setpoint plate RPM.
+    pub simulated_plate_error: f32,
     /// The duty cycle output from the system loop.
     pub duty_cycle_f64: f32,
     /// The quantized duty cycle being set.
@@ -184,13 +177,17 @@ impl State {
         duty_cycle: f32,
         time: u32,
     ) -> Self {
+        let setpoint_plate_rpm = setpoint_rpm * MOTOR_TO_PLATE_CONVERSION_F32;
+        let simulated_plate_rpm = simulated_rpm * MOTOR_TO_PLATE_CONVERSION_F32;
         Self {
             setpoint_rpm,
-            setpoint_plate_rpm: setpoint_rpm * MOTOR_TO_PLATE_CONVERSION_F32,
+            setpoint_plate_rpm,
             simulated_rpm,
-            simulated_plate_rpm: simulated_rpm * MOTOR_TO_PLATE_CONVERSION_F32,
+            simulated_plate_rpm,
             current_rpm,
             current_plate_rpm: current_rpm * MOTOR_TO_PLATE_CONVERSION_F32,
+            simulated_error: simulated_rpm - setpoint_rpm,
+            simulated_plate_error: simulated_plate_rpm - setpoint_plate_rpm,
             duty_cycle_f64: duty_cycle,
             duty_cycle: DutyCycle::from(duty_cycle),
             duty_cycle_norm: (duty_cycle - f32::from(STOP_DUTY))

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use libspincoater::{
-    MOTOR_REVOLUTIONS, MOTOR_TO_PLATE_CONVERSION, PLATE_REVOLUTIONS,
+    MOTOR_TO_PLATE_CONVERSION, PLATE_TO_MOTOR_CONVERSION_F32,
     icd::motion_profile::{self, Setpoint},
     pwm::{DutyCycle, MAX_POWER_DUTY, PERIOD, STOP_DUTY},
 };
@@ -46,8 +46,7 @@ impl From<MotionProfileSetpoint> for Setpoint {
         // We don't use algebraic operators here.
         // Non-determinism in the setpoint RPM would show up blatantly in the logs
         // and cause the user to think the spincoater is broken.
-        let rpm = (value.rpm * const { MOTOR_REVOLUTIONS as f32 / PLATE_REVOLUTIONS as f32 })
-            .round_ties_even() as u16;
+        let rpm = (value.rpm * PLATE_TO_MOTOR_CONVERSION_F32).round_ties_even() as u16;
         Self {
             rpm,
             time: value.time,

@@ -5,8 +5,8 @@
 pub mod host;
 
 pub mod icd;
+pub mod motor_control;
 pub mod pwm;
-pub mod state_space;
 
 /// The number of motor revolutions per [`PLATE_REVOLUTIONS`] plate revolutions.
 pub const MOTOR_REVOLUTIONS: u16 = 72;

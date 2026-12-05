@@ -2185,12 +2185,12 @@ dependencies = [
 name = "system_identification"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "color-eyre",
  "csv",
  "host_tui",
  "libspincoater",
  "nalgebra",
- "rfd",
 ]
 
 [[package]]

@@ -8,7 +8,10 @@
 use esp_hal::{gpio::Input, handler, interrupt::Priority, time::Instant};
 use esp_sync::NonReentrantMutex;
 use heapless::Vec;
-use libspincoater::{LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
+use libspincoater::{
+    LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, MOTOR_TO_PLATE_CONVERSION_F32, PLATE_REVOLUTIONS,
+    PLATE_TO_MOTOR_CONVERSION_F32,
+};
 
 use crate::runners::MAX_RPM;
 
@@ -106,6 +109,8 @@ impl EncoderState {
     /// Calculates the average motor RPM using the times accumulated since the last call to this method.
     ///
     /// Returns [`None`] if the buffer overfilled. If this is the case, the runner should stop cleanly.
+    ///
+    /// The current implementation guarantees that the measurement delay is always `time between calls` / 2.
     pub fn calculate_rpm(&mut self) -> Option<f32> {
         if self.overfull {
             return None;
@@ -207,13 +212,13 @@ impl Differentiator {
 /// Converts from plate revolutions to motor revolutions.
 #[must_use]
 pub fn plate_to_motor_revolutions(rpm: f32) -> f32 {
-    rpm.algebraic_mul(const { MOTOR_REVOLUTIONS as f32 / PLATE_REVOLUTIONS as f32 })
+    rpm * PLATE_TO_MOTOR_CONVERSION_F32
 }
 
 /// Converts from motor revolutions to plate revolutions.
 #[must_use]
 pub fn motor_to_plate_revolutions(rpm: f32) -> f32 {
-    rpm.algebraic_mul(const { PLATE_REVOLUTIONS as f32 / MOTOR_REVOLUTIONS as f32 })
+    rpm * MOTOR_TO_PLATE_CONVERSION_F32
 }
 
 /// The interrupt handler for detecting motor revolutions.

@@ -24,16 +24,21 @@ use esp32::{
     SECOND_CORE_STACK,
     gpio::{
         encoder::{ENCODER_STATE, detect_motor_revolutions},
-        pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER, SETPOINTS},
+        pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER},
     },
-    runners::pc::{
-        Runner,
-        channel::{
-            REQUEST_BUFFER, REQUEST_CHANNEL, RESPONSE_BUFFER, RESPONSE_CHANNEL,
-            RESPONSE_SENDER_MUTEX, ResponseSenderMutex,
+    runners::{
+        SETPOINTS,
+        pc::{
+            Runner,
+            channel::{
+                REQUEST_BUFFER, REQUEST_CHANNEL, RESPONSE_BUFFER, RESPONSE_CHANNEL,
+                RESPONSE_SENDER_MUTEX, ResponseSenderMutex,
+            },
+            run,
+            server::{
+                READ_ACCUMULATOR, READ_BUFFER, SEND_BUFFER, ServerRx, ServerTx, run_server_rx,
+            },
         },
-        run,
-        server::{READ_ACCUMULATOR, READ_BUFFER, SEND_BUFFER, ServerRx, ServerTx, run_server_rx},
     },
 };
 use libspincoater::{

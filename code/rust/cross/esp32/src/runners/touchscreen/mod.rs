@@ -6,9 +6,8 @@ use crate::{
     gpio::{
         display::terminal::channel::{TerminalSender, TuiEvent},
         encoder::{ENCODER_STATE, EncoderState, plate_to_motor_revolutions},
-        pwm::cubic_conversion,
     },
-    motor_control::pid::Pid,
+    motor_control::{cubic_conversion, pid::Pid},
     runners::LOOP_PERIOD,
 };
 use channel::{RunAt, RunnerReceiver, RunnerRequest};

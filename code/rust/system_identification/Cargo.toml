@@ -7,12 +7,12 @@ publish = false
 
 # See ../Cargo.toml for the reasons we have each dependency.
 [dependencies]
+clap = { workspace = true, features = ["derive"] }
 color-eyre.workspace = true
 csv.workspace = true
 host_tui = { path = "../host_tui" }
 libspincoater = { path = "../libspincoater" }
 nalgebra.workspace = true
-rfd.workspace = true
 
 [lints]
 workspace = true

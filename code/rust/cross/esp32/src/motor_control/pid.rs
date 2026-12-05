@@ -2,7 +2,7 @@
 //!
 //! Keep in mind that 1 duty cycle is approximately equal to 34 plate RPM.
 
-use libspincoater::state_space::LOOP_PERIOD_SECS;
+use libspincoater::motor_control::LOOP_PERIOD_SECS;
 
 /// The proportional gain.
 ///
