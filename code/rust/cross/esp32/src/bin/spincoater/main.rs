@@ -243,6 +243,7 @@ async fn main(spawner: Spawner) -> ! {
         pwm_pin,
         runner_channel.receiver(),
         terminal_channel.sender(),
+        (),
     );
 
     runner.run().await

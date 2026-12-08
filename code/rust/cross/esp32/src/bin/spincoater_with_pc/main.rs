@@ -34,7 +34,7 @@ use esp32::{
                 REQUEST_BUFFER, REQUEST_CHANNEL, RESPONSE_BUFFER, RESPONSE_CHANNEL,
                 RESPONSE_SENDER_MUTEX, ResponseSenderMutex,
             },
-            run,
+            run_without_system,
             server::{
                 READ_ACCUMULATOR, READ_BUFFER, SEND_BUFFER, ServerRx, ServerTx, run_server_rx,
             },
@@ -197,8 +197,11 @@ async fn main(spawner: Spawner) -> ! {
     let mut server_tx = ServerTx::new(tx, SEND_BUFFER.take(), from_runner);
 
     // Setup runner
-    let runner = Runner::new(setpoints, pwm_pin, from_server, &*to_server);
-    spawner.spawn(run(runner).unwrap_or_else(|_| unreachable!("The runner task is not running")));
+    let runner = Runner::new(setpoints, pwm_pin, from_server, &*to_server, ());
+    spawner.spawn(
+        run_without_system(runner)
+            .unwrap_or_else(|_| unreachable!("The runner task is not running")),
+    );
 
     server_tx.send_messages().await;
 }

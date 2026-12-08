@@ -25,10 +25,51 @@ pub mod filter;
 use nalgebra::Matrix2;
 
 use crate::LOOP_PERIOD_MILLIS_U64;
-use crate::motor_control::feedback::{Feedback, LinearQuadraticRegulator};
-use crate::motor_control::feedforward::{Feedforward, LinearPlantInversionFeedforward};
+use crate::motor_control::feedback::{
+    Feedback, I_LIMIT, K_I, K_P, LinearQuadraticRegulator, PiController,
+};
+use crate::motor_control::feedforward::{
+    CUBIC_A, CUBIC_B, CUBIC_C, CUBIC_D, CubicFeedforward, Feedforward,
+    LinearPlantInversionFeedforward,
+};
 use crate::motor_control::filter::KalmanFilter;
 use crate::pwm::{HALF_POWER_DUTY, STOP_DUTY};
+
+/// The precomputed [`SystemLoop`] using conventional feedforward and feedback.
+pub const PRECOMPUTED_LINEAR_SYSTEM_LOOP: SystemLoop<
+    LinearQuadraticRegulator,
+    LinearPlantInversionFeedforward,
+> = SystemLoop::from_parts(
+    KalmanFilter::from_precomputed(
+        DISCRETE_A,
+        DISCRETE_B,
+        DISCRETE_Q,
+        DISCRETE_R,
+        LinearSystem::C,
+        LinearSystem::D,
+        INITIAL_P,
+    ),
+    LinearQuadraticRegulator::from_precomputed(GAIN),
+    LinearPlantInversionFeedforward::from_precomputed(DISCRETE_A, DISCRETE_B, MIN_REQUIRED_INPUT),
+    MAX_ALLOWED_INPUT,
+);
+
+/// The precomputed [`SystemLoop`] using custom feedforward and feedback.
+pub const PRECOMPUTED_SYSTEM_LOOP: SystemLoop<PiController, CubicFeedforward> =
+    SystemLoop::from_parts(
+        KalmanFilter::from_precomputed(
+            DISCRETE_A,
+            DISCRETE_B,
+            DISCRETE_Q,
+            DISCRETE_R,
+            LinearSystem::C,
+            LinearSystem::D,
+            INITIAL_P,
+        ),
+        PiController::new(K_P, K_I, I_LIMIT, LOOP_PERIOD_SECS),
+        CubicFeedforward::new(CUBIC_D, CUBIC_C, CUBIC_B, CUBIC_A),
+        MAX_ALLOWED_INPUT,
+    );
 
 /// The period in seconds as an [`f32`].
 #[allow(clippy::cast_precision_loss)]
@@ -64,13 +105,13 @@ pub const DISCRETE_A: f32 = 0.988_413_5;
 pub const DISCRETE_B: f32 = 0.693_816_6;
 
 /// The precomputed discrete `Q`.
-pub const DISCRETE_Q: f32 = 11_208_343.0;
+pub const DISCRETE_Q: f32 = 112_083.42;
 
 /// The precomputed discrete `R`.
 pub const DISCRETE_R: f32 = 102_055_280.0;
 
 /// The precomputed initial `P`.
-pub const INITIAL_P: f32 = 38_538_424.0;
+pub const INITIAL_P: f32 = 2_443_031.3;
 
 /// The precomputed gain `K`.
 pub const GAIN: f32 = 0.454_742_4;
@@ -82,7 +123,7 @@ pub const GAIN: f32 = 0.454_742_4;
 ///
 /// See [WPILib](https://docs.wpilib.org/en/latest/docs/software/advanced-controls/state-space/state-space-flywheel-walkthrough.html#kalman-filters-observing-flywheel-state)
 /// for recommendations on this value.
-pub const STATE_STD_DEVS: f32 = MEASUREMENT_STD_DEVS * 1000.;
+pub const STATE_STD_DEVS: f32 = MEASUREMENT_STD_DEVS * 100.;
 
 /// Our maximum desired error tolerance.
 ///

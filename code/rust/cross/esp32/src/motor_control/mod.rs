@@ -6,6 +6,7 @@ use libspincoater::{
 };
 
 pub mod pid;
+pub mod state_space;
 
 /// Uses a cubic equation between motor RPM and duty cycle to find the setpoint duty cycle.
 #[must_use]
