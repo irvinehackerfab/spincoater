@@ -38,6 +38,7 @@ static_cell = "2.1.1"
 thiserror = { version = "2.0.21", default-features = false }
 
 [workspace.lints.clippy]
+disallowed_methods = "deny"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 
