@@ -1,7 +1,7 @@
 disallowed-methods = [
-  { path = "f32::algebraic_add", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
-  { path = "f32::algebraic_sub", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
-  { path = "f32::algebraic_mul", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
-  { path = "f32::algebraic_div", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
-  { path = "f32::algebraic_rem", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
+    { path = "f32::algebraic_add", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
+    { path = "f32::algebraic_sub", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
+    { path = "f32::algebraic_mul", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
+    { path = "f32::algebraic_div", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
+    { path = "f32::algebraic_rem", reason = "Performance is not a concern in host systems and non-determinism is undesirable in cross-platform code" },
 ]

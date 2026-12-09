@@ -1,3 +1,4 @@
+[workspace]
 [package]
 name = "esp32"
 version = "0.1.0"
@@ -14,54 +15,48 @@ bench = false
 test = false
 
 [[bin]]
-bench = false
 name = "pin_usage_checker"
+bench = false
 test = false
 
 [[bin]]
-bench = false
 name = "pwm"
+bench = false
 test = false
 
 [[bin]]
-bench = false
 name = "spincoater_with_pc"
+bench = false
 test = false
 
 [[bin]]
-bench = false
 name = "touchscreen_test"
+bench = false
 test = false
 
 [[bin]]
-bench = false
 name = "touchscreen_calibration"
+bench = false
 test = false
 
 [dependencies]
 defmt = "1.2.0"
 esp-alloc = { version = "0.11.0", features = ["defmt", "esp32"] }
-esp-backtrace = {
-  version = "0.20.0",
-  features = [
+esp-backtrace = { version = "0.20.0", features = [
     "defmt",
     "esp32",
     "panic-handler",
-  ]
-}
+] }
 esp-bootloader-esp-idf = { version = "0.6.0", features = ["defmt", "esp32"] }
 # Note: Things will break if you remove the tilde.
 esp-hal = { version = "~1.2.3", features = ["defmt", "esp32", "unstable"] }
 esp-println = { version = "0.18.0", features = ["defmt-espflash", "esp32"] }
-esp-rtos = {
-  version = "0.4.0",
-  features = [
+esp-rtos = { version = "0.4.0", features = [
     "defmt",
     "embassy",
     "esp-alloc",
     "esp32",
-  ]
-}
+] }
 esp-sync = { version = "0.3.0", features = ["defmt", "esp32"] }
 
 embedded-io = { version = "0.7.1", features = ["defmt"] }
@@ -78,35 +73,28 @@ serde = { version = "1.0.229", default-features = false, features = ["derive"] }
 static_cell = "2.1.1"
 
 libspincoater = { path = "../../libspincoater" }
-xpt2046-rs = {
-  git = "https://codeberg.org/KingRocco21/xpt2046-rs.git",
-  features = [
+xpt2046-rs = { git = "https://codeberg.org/KingRocco21/xpt2046-rs.git", features = [
     "defmt",
-  ]
-}
+] }
 
 embedded-graphics = { version = "0.8.2", features = ["defmt"] }
 embedded-hal = { version = "1.0.0", features = ["defmt-03"] }
 embedded-hal-bus = { version = "0.3.0", features = ["defmt-03"] }
 mipidsi = { version = "0.10.0", features = ["defmt"] }
-mousefood = { version = "0.5.3", default-features = false, features = ["fonts"] }
-ratatui = {
-  version = "0.30.2",
-  default-features = false,
-  features = [
+mousefood = { version = "0.5.3", default-features = false, features = [
+    "fonts",
+] }
+ratatui = { version = "0.30.2", default-features = false, features = [
     "all-widgets",
-  ]
-}
+] }
+
+[lints.rust]
+unsafe_code = "forbid"
 
 [lints.clippy]
 arithmetic_side_effects = "deny"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[workspace]
 
 # For fine tuning these settings, please refer to https://doc.rust-lang.org/cargo/reference/profiles.html
 [profile.dev]
@@ -116,4 +104,4 @@ opt-level = "s"
 
 [profile.release]
 lto = "fat"
-codegen-units = 1  # LLVM can perform better optimizations using a single thread
+codegen-units = 1 # LLVM can perform better optimizations using a single thread
