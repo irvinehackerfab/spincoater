@@ -1,0 +1,5 @@
+# STM32 project files are generated on Windows (CRLF); store them as LF
+code/stm32/** text=auto
+*.a binary
+*.lib binary
+*.elf binary
