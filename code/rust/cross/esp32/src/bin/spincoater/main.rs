@@ -32,7 +32,7 @@ use esp32::{
             terminal::{TERMINAL, TerminalState, channel::TERMINAL_CHANNEL, update_terminal},
             touchscreen::{Touchscreen, XPT_BUFFER, run_touchscreen},
         },
-        encoder::{ENCODER_STATE, detect_motor_revolutions},
+        encoder::manual::{ENCODER_STATE, detect_motor_revolutions},
         pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER},
     },
     runners::touchscreen::{Runner, channel::RUNNER_CHANNEL},

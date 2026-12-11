@@ -1,4 +1,4 @@
-//! This module contains all encoder functionality.
+//! This module contains functionality for manually computing the RPM using the encoder from the `HobbyStar` 80A ESC.
 //!
 //! How to calculate motor RPM:
 //! 1 interrupt * (1 motor revolution / 2 interrupts) * 1/(`time_since_last_interrupt` μs) * (10^6 μs / 1 s) * (60 s / 1 min)
@@ -8,10 +8,7 @@
 use esp_hal::{gpio::Input, handler, interrupt::Priority, time::Instant};
 use esp_sync::NonReentrantMutex;
 use heapless::Vec;
-use libspincoater::{
-    LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, MOTOR_TO_PLATE_CONVERSION_F32, PLATE_REVOLUTIONS,
-    PLATE_TO_MOTOR_CONVERSION_F32,
-};
+use libspincoater::{LOOP_PERIOD_MILLIS_USIZE, MOTOR_REVOLUTIONS, PLATE_REVOLUTIONS};
 
 use crate::runners::MAX_RPM;
 
@@ -207,18 +204,6 @@ impl Differentiator {
         self.previous_time = now;
         accel
     }
-}
-
-/// Converts from plate revolutions to motor revolutions.
-#[must_use]
-pub const fn plate_to_motor_revolutions(rpm: f32) -> f32 {
-    rpm * PLATE_TO_MOTOR_CONVERSION_F32
-}
-
-/// Converts from motor revolutions to plate revolutions.
-#[must_use]
-pub const fn motor_to_plate_revolutions(rpm: f32) -> f32 {
-    rpm * MOTOR_TO_PLATE_CONVERSION_F32
 }
 
 /// The interrupt handler for detecting motor revolutions.

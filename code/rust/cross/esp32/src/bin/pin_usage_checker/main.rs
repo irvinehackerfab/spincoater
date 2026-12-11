@@ -60,4 +60,8 @@ fn _pins() {
     let _motor_control_pwm = peripherals.GPIO26;
     let _motor_encoder_interrupt = peripherals.GPIO27;
     let _vacuum_pump_active_high = peripherals.GPIO17;
+
+    // Pins used for potentiometer I2C
+    let _potentiometer_sda = peripherals.GPIO4;
+    let _potentiometer_scl = peripherals.GPIO21;
 }

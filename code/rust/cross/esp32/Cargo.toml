@@ -25,6 +25,11 @@ bench = false
 test = false
 
 [[bin]]
+name = "potentiometer_test"
+bench = false
+test = false
+
+[[bin]]
 name = "spincoater_with_pc"
 bench = false
 test = false
@@ -86,6 +91,11 @@ mousefood = { version = "0.5.3", default-features = false, features = [
 ] }
 ratatui = { version = "0.30.2", default-features = false, features = [
     "all-widgets",
+] }
+
+as5600 = { git = "https://github.com/barafael/as5600-rs.git", features = [
+    "defmt",
+    "async",
 ] }
 
 [lints.rust]

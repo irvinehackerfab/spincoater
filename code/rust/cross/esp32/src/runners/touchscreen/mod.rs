@@ -6,7 +6,8 @@ use crate::{
     gpio::{
         display::terminal::channel::{TerminalSender, TuiEvent},
         encoder::{
-            ENCODER_STATE, EncoderState, motor_to_plate_revolutions, plate_to_motor_revolutions,
+            manual::{ENCODER_STATE, EncoderState},
+            motor_to_plate_revolutions, plate_to_motor_revolutions,
         },
     },
     motor_control::{cubic_conversion, pid::Pid},

@@ -23,7 +23,7 @@ use esp_println as _;
 use esp32::{
     SECOND_CORE_STACK,
     gpio::{
-        encoder::{ENCODER_STATE, detect_motor_revolutions},
+        encoder::manual::{ENCODER_STATE, detect_motor_revolutions},
         pwm::{FREQUENCY, PERIOD, PERIPHERAL_CLOCK_PRESCALER},
     },
     runners::{

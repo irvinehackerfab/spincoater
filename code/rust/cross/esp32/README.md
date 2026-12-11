@@ -43,12 +43,22 @@ This should be kept up to date with our pin layout, as Rust's borrow checker wil
 
 If your editor's rust-analyzer is functioning properly, it will notify you if you create pin conflicts.
 
+## [`potentiometer_test`](src/bin/potentiometer_test)
+This program lets you test the [AS5600 potentiometer](https://web.archive.org/web/20261014012652/https://www.infineon.com/assets/row/public/documents/30/49/infineon-as5600-datasheet-en.pdf). It does the following:
+- Enables I2C over the pins:
+  - SDA: **4**
+  - SCL: **21**
+- Prints the encoder angle as reported by the potentiometer.
+- Prints the AGC value. Approximates the distance between the magnet and potentiometer. The most ideal value is 64.
+
+Run with `cargo run --bin potentiometer_test`
+
 ## [`pwm`](src/bin/pwm)
 This is a basic program that initializes PWM on pin **26** and sets it to a constant duty cycle of 7.5% with a frequency of 50hz.
 
 This is useful if you ever need to do a simple check to make sure our current ESC isn't misbehaving.
 
-Run with `cargo run --release --bin pwm`
+Run with `cargo run --bin pwm`
 
 ## [`spincoater`](src/bin/spincoater)
 This program lets you run the spincoater at a single plate RPM value for a single time in seconds using the touchscreen. It does the following:
