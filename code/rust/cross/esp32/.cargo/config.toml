@@ -1,0 +1,16 @@
+# Keep compilation settings in this file and user/runtime settings in `esp-config.toml`.
+include = ["esp-config.toml"]
+
+[build]
+rustflags = [
+  "-C",
+  "link-arg=-nostartfiles",
+]
+
+target = "xtensa-esp32-none-elf"
+
+[target.xtensa-esp32-none-elf]
+runner = "espflash flash --monitor --non-interactive --chip esp32 --log-format defmt"
+
+[unstable]
+build-std = ["alloc", "core"]

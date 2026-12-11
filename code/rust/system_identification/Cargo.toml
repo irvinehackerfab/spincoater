@@ -1,0 +1,18 @@
+[package]
+name = "system_identification"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# See ../Cargo.toml for the reasons we have each dependency.
+[dependencies]
+clap = { workspace = true, features = ["derive"] }
+color-eyre.workspace = true
+csv.workspace = true
+host_tui = { path = "../host_tui" }
+libspincoater = { path = "../libspincoater" }
+nalgebra.workspace = true
+
+[lints]
+workspace = true
