@@ -10,7 +10,7 @@
         pkgs = import inputs.nixpkgs {
           inherit system overlays;
         };
-        custom-rust-bin = pkgs.rust-bin.stable."1.98.1".default.override {
+        custom-rust-bin = pkgs.rust-bin.stable."1.100.0".default.override {
           extensions = [
             # Required by rfd
             "rust-src"

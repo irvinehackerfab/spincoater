@@ -5,12 +5,12 @@
   lib,
   autoPatchelfHook,
   libgcc,
-  libz,
+  zlib,
   ...
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "esp-rust";
-  version = "1.98.1.0";
+  version = "1.100.0.0";
   src = fetchzip {
     url = let
       suffix =
@@ -24,7 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
     in "https://github.com/esp-rs/rust-build/releases/download/v${finalAttrs.version}/rust-${finalAttrs.version}-${suffix}.tar.xz";
     hash =
       {
-        x86_64-linux = "sha256-aBrU/6W0vnw49WvkAe+tfeDtn0xMPpwkKQ4ZPptLVbg=";
+        x86_64-linux = "sha256-BOfv2efAQehcL0myXe98PThcWb9cqLvP3OULt8FWAyk=";
         # TODO: Fill hash for ARM Linux
         aarch64-linux = lib.fakeHash;
         # TODO: Fill hash for ARM Apple
@@ -36,7 +36,7 @@ stdenv.mkDerivation (finalAttrs: {
   nativeBuildInputs = [autoPatchelfHook];
   buildInputs = [
     libgcc.lib
-    libz
+    zlib
   ];
   installPhase = ''
     runHook preInstall
