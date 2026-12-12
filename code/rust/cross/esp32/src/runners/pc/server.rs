@@ -1,6 +1,9 @@
 //! This module contains functionality for communicating with the host PC over UART.
 
+use core::mem::DropGuard;
+
 use embassy_executor::task;
+use embassy_sync::zerocopy_channel::{ReceiveSlot, SendSlot};
 use embedded_io_async::Write;
 use esp_hal::{
     Async,
@@ -127,19 +130,14 @@ impl ServerRx {
         to_runner: &mut RunnerRequestSender,
         message: &motion_profile::HostMessage,
     ) {
-        let buf = to_runner.send().await;
-        buf.clone_from(message);
-        to_runner.send_done();
+        DropGuard::new(to_runner.send().await, SendSlot::send_done).clone_from(message);
     }
 
     /// Sends a message to the TX side of the server.
     ///
     /// This has to be an associated function so it can be called while other parts of [`ServerRx`] are mutably borrowed.
     async fn send_to_tx(to_tx: &ResponseSenderMutex, message: &McuMessage) {
-        let mut lock = to_tx.lock().await;
-        let buf = lock.send().await;
-        buf.clone_from(message);
-        lock.send_done();
+        DropGuard::new(to_tx.lock().await.send().await, SendSlot::send_done).clone_from(message);
     }
 }
 
@@ -174,25 +172,22 @@ impl ServerTx {
     pub async fn send_messages(&mut self) -> ! {
         loop {
             // Get message
-            let message = self.from_all.receive().await;
+            let message = DropGuard::new(self.from_all.receive().await, ReceiveSlot::receive_done);
             // Serialize
-            let Ok(used) = to_slice_cobs(message, self.send_buffer)
+            let Ok(used) = to_slice_cobs(&**message, self.send_buffer)
             // .inspect_err(|err| println!("Failed to serialize: {err}"))
             else {
-                // Release the message
-                self.from_all.receive_done();
                 continue;
             };
-            // Release the message
-            self.from_all.receive_done();
+            // Make sure to call `receive_done` before the next await point!
+            drop(message);
             // Send bytes to UART
             if self.to_host.write_all(used).await.is_err() {
                 // println!("Failed to write to UART: {err}");
-                continue;
+                // continue;
             }
-            // Flush UART
-            let _ = self.to_host.flush_async().await;
-            // println!("Failed to flush: {err}");
+            // We don't need to flush UART because `UartTx::write_async` queues all bytes
+            // to be sent immediately.
             // println!("Sent message");
         }
     }

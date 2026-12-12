@@ -9,7 +9,7 @@ license = "MIT"
 
 [workspace.dependencies]
 # For naming CSVs based on the date
-chrono = "0.4.45"
+chrono = "0.4.46"
 # For accepting a serial port argument
 clap = "4.6.10"
 # For pretty errors
@@ -27,9 +27,9 @@ rfd = "0.18.0"
 # For TUI message list
 ringbuffer = "0.16.0"
 # For postcard
-serde = { version = "1.0.229", default-features = false }
+serde = { version = "1.0.230", default-features = false }
 # For UART communication
-serial2 = "0.2.39"
+serial2 = "0.2.40"
 # For serial port enumeration
 serialport = "4.10.1"
 # For sharing the serial port across threads

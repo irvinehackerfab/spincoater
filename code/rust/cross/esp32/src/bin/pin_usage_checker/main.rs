@@ -6,15 +6,20 @@
     holding buffers for the duration of a data transfer."
 )]
 #![deny(clippy::large_stack_frames)]
+#![allow(
+    clippy::no_effect_underscore_binding,
+    reason = "This is just a pin checking program, so names are worth writing out."
+)]
 
 use esp_backtrace as _;
+use esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE;
 use esp_hal::clock::CpuClock;
 
 fn _pins() {
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
 
-    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 98768);
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: RECLAIMED_MEMORY_SIZE);
 
     // The following pins are used to bootstrap the chip. They are available
     // for use, but check the datasheet of the module for more information on them.

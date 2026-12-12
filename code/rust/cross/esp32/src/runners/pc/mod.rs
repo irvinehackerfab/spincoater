@@ -3,6 +3,8 @@
 pub mod channel;
 pub mod server;
 
+use core::mem::DropGuard;
+
 use crate::{
     gpio::encoder::manual::{Differentiator, ENCODER_STATE, EncoderState},
     motor_control::{cubic_conversion, pid::Pid},
@@ -12,6 +14,7 @@ use crate::{
     },
 };
 use embassy_executor::task;
+use embassy_sync::zerocopy_channel::{ReceiveSlot, SendSlot};
 use embassy_time::{Ticker, Timer};
 use esp_hal::{mcpwm::operator::PwmPin, peripherals::MCPWM0, time::Instant};
 use heapless::Vec;
@@ -81,8 +84,10 @@ impl<S> Runner<S> {
     }
 
     /// Clears all setpoints except for the 0 rpm 0 time element.
-    fn clear(&mut self) {
-        self.setpoints.truncate(1);
+    ///
+    /// This is an associated method so it can be called while other parts of [`Runner`] are borrowed.
+    fn clear(setpoints: &mut Vec<Setpoint, SETPOINT_LIST_LENGTH>) {
+        setpoints.truncate(1);
     }
 
     /// Waits until the RPM is 0.
@@ -111,16 +116,17 @@ impl<S> Runner<S> {
     /// Returns the type of motion to execute.
     #[must_use]
     async fn setup(&mut self) -> RunKind {
-        let run_kind = loop {
-            match self.from_server.receive().await {
+        loop {
+            let mut message =
+                DropGuard::new(self.from_server.receive().await, ReceiveSlot::receive_done);
+            match &mut **message {
                 HostMessage::Add(setpoint) => {
                     // Limit the rpm.
                     // We don't need to send anything to the user because the setpoint RPM will update accordingly.
-                    let mut setpoint = setpoint.clone();
                     setpoint.rpm = setpoint.rpm.min(MAX_RPM);
-                    let _ = self.setpoints.push(setpoint);
+                    let _ = self.setpoints.push(setpoint.clone());
                 }
-                HostMessage::ClearSetpoints => self.clear(),
+                HostMessage::ClearSetpoints => Self::clear(self.setpoints),
                 HostMessage::Start => {
                     // Sort the setpoints just in case the host PC sent them out of order.
                     self.setpoints.sort();
@@ -134,11 +140,7 @@ impl<S> Runner<S> {
                 }
                 HostMessage::Stop => {}
             }
-            self.from_server.receive_done();
-        };
-        // Handle the cases where the loop breaks.
-        self.from_server.receive_done();
-        run_kind
+        }
     }
 
     /// Executes system identification,
@@ -282,18 +284,20 @@ impl<S> Runner<S> {
 
     /// Sends a message to the server.
     async fn send_message(&self, message: &McuMessage) {
-        let mut lock = self.to_server.lock().await;
-        let buf = lock.send().await;
-        *buf = icd::McuMessage::MotionProfile(message.clone());
-        lock.send_done();
+        DropGuard::new(
+            self.to_server.lock().await.send().await,
+            SendSlot::send_done,
+        )
+        .clone_from(&icd::McuMessage::MotionProfile(message.clone()));
     }
 
     /// Returns `true` if the host sent a stop request. Discards all other messages from the host.
     fn should_stop(&mut self) -> bool {
-        while let Some(message) = self.from_server.try_receive() {
-            let should_stop = matches!(message, HostMessage::Stop);
-            self.from_server.receive_done();
-            if should_stop {
+        while let Some(slot) = self.from_server.try_receive()
+            // Immediately wrap the slot to avoid potential misuse
+            && let message = DropGuard::new(slot, ReceiveSlot::receive_done)
+        {
+            if matches!(**message, HostMessage::Stop) {
                 return true;
             }
         }
@@ -308,7 +312,7 @@ where
     /// Runs the main control loop.
     async fn run(mut self) -> ! {
         'outer: loop {
-            self.clear();
+            Self::clear(self.setpoints);
             let run_kind = self.setup().await;
             // Don't start until the RPM is 0.
             if self.wait_until_not_rotating().await.is_err() {

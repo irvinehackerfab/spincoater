@@ -7,11 +7,10 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
-use defmt::{flush, info};
 use embassy_executor::Spawner;
 use embassy_sync::zerocopy_channel::Channel;
-use embassy_time::Timer;
 use esp_backtrace as _;
+use esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE;
 use esp_hal::{
     clock::CpuClock,
     gpio::{DriveStrength, Event, Input, InputConfig, Io, Level, Output, OutputConfig, Pull},
@@ -19,7 +18,7 @@ use esp_hal::{
     timer::timg::TimerGroup,
     uart::{self, AtCmdConfig, DataBits, Parity, RxConfig, StopBits, Uart},
 };
-use esp_println as _;
+use esp_log as _;
 use esp32::{
     SECOND_CORE_STACK,
     gpio::{
@@ -77,12 +76,10 @@ async fn main(spawner: Spawner) -> ! {
     let _ = peripherals.GPIO16;
     let _ = peripherals.GPIO20;
 
-    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 98768);
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: RECLAIMED_MEMORY_SIZE);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
-
-    info!("Embassy initialized!");
+    esp_rtos::start(timg0.timer0);
 
     // ESC Workaround
     let _ = Output::new(
@@ -92,30 +89,25 @@ async fn main(spawner: Spawner) -> ! {
     );
 
     // Run the encoder task/ISR on the second core so it doesn't block the program.
-    esp_rtos::start_second_core(
-        peripherals.CPU_CTRL,
-        peripherals.FROM_CPU_INTR1,
-        SECOND_CORE_STACK.take(),
-        move || {
-            // Required for using handling encoder edges in an interrupt handler
-            let mut io = Io::new(peripherals.IO_MUX);
-            io.set_interrupt_handler(detect_motor_revolutions);
+    esp_rtos::start_second_core(peripherals.CPU_CTRL, SECOND_CORE_STACK.take(), move || {
+        // Required for using handling encoder edges in an interrupt handler
+        let mut io = Io::new(peripherals.IO_MUX);
+        io.set_interrupt_handler(detect_motor_revolutions);
 
-            // Initialize encoder pin
-            let mut encoder = Input::new(
-                peripherals.GPIO27,
-                InputConfig::default().with_pull(Pull::None),
-            );
+        // Initialize encoder pin
+        let mut encoder = Input::new(
+            peripherals.GPIO27,
+            InputConfig::default().with_pull(Pull::None),
+        );
 
-            // Get access to the encoder state used by `detect_motor_revolutions`
-            ENCODER_STATE.with(|state| {
-                // Start listening for encoder edges
-                encoder.listen(Event::RisingEdge);
-                // Place the pin in the encoder state
-                state.set_pin(encoder);
-            });
-        },
-    );
+        // Get access to the encoder state used by `detect_motor_revolutions`
+        ENCODER_STATE.with(|state| {
+            // Start listening for encoder edges
+            encoder.listen(Event::RisingEdge);
+            // Place the pin in the encoder state
+            state.set_pin(encoder);
+        });
+    });
 
     // Initialize PWM
     let clock_cfg = PeripheralClockConfig::with_prescaler(PERIPHERAL_CLOCK_PRESCALER);
@@ -166,19 +158,13 @@ async fn main(spawner: Spawner) -> ! {
     // Select pins based on the cargo feature
     cfg_select! {
         feature = "uart_over_adapter" => {
-            uart = uart
-                .with_tx(peripherals.GPIO23)
-                .with_rx(peripherals.GPIO22);
+            uart = uart.with_tx(peripherals.GPIO23).with_rx(peripherals.GPIO22);
+            // We can use a logger since the adapter eliminates the need for using
+            // the USB serial port.
+            esp_log::init_uart!(peripherals);
         }
         _ => {
-            info!("Taking control of the UART port. Please close RTT and open the host PC program.");
-            // We have to wait for the print statement to arrive at `espflash`'s RTT monitor before taking control.
-            flush();
-            // Flush doesn't work with `esp-println` so we also have to wait.
-            Timer::after_millis(100).await;
-            uart = uart
-                .with_tx(peripherals.GPIO1)
-                .with_rx(peripherals.GPIO3);
+            uart = uart.with_tx(peripherals.GPIO1).with_rx(peripherals.GPIO3);
         }
     }
     let (rx, tx) = uart.split();
